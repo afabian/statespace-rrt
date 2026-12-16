@@ -18,6 +18,7 @@ public:
 
     void configureVis(float _vmax);
     void resetVis();
+    void set_pixel_from_colormap(double brightness, unsigned int* pixel);
     void addVisPoint(StateRacer* point, unsigned int color, bool big=false);
     void addVisLine(StateRacer* pointA, StateRacer* pointB, unsigned int color);
     void addGoalDetail(StateRacer* source, StateRacer* dest);

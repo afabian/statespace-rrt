@@ -55,29 +55,62 @@ void MapRacer::addVisPoint(StateRacer *point, unsigned int color, bool big) {
     }
 }
 
+void MapRacer::set_pixel_from_colormap(double brightness, unsigned int* pixel) {
+    static double red[]   = { 0, 0,   0,   255, 255 };
+    static double green[] = { 0, 0,   255, 255, 0 };
+    static double blue[] =  { 0, 255, 0,   0,   0 };
+
+    uint8_t elementa;
+    uint8_t elementb;
+    double position;
+
+    if (brightness <= 0.25) {
+        elementa = 0;
+        elementb = 1;
+        position = brightness * 4;
+    }
+    else if (brightness <= 0.50) {
+        elementa = 1;
+        elementb = 2;
+        position = (brightness - 0.25) * 4;
+    }
+    else if (brightness <= 0.75) {
+        elementa = 2;
+        elementb = 3;
+        position = (brightness - 0.50) * 4;
+    }
+    else {
+        elementa = 3;
+        elementb = 4;
+        position = (brightness - 0.75) * 4;
+    }
+
+    *((uint8_t*)pixel + 0) = uint8_t((red[elementa] * (1 - position)) + (red[elementb] * position));
+    *((uint8_t*)pixel + 1) = uint8_t((green[elementa] * (1 - position)) + (green[elementb] * position));
+    *((uint8_t*)pixel + 2) = uint8_t((blue[elementa] * (1 - position)) + (blue[elementb] * position));
+}
+
 void MapRacer::addVisLine(StateRacer *pointA, StateRacer *pointB, unsigned int color) {
     if (pointA == pointB) return;
     StateRacer diff(pointB->x - pointA->x, pointB->y - pointA->y);
     int dist = int(hypotf(diff.x, diff.y));
 
-    float step = 1.0f / dist / output_scale;
+    float step = 0.75f / dist / output_scale;
     for (float progress = 0; progress < 1; progress += step) {
         StateRacer point(pointA->x + diff.x * progress, pointA->y + diff.y * progress);
-        addVisPoint(&point, 0xffcccccc);
+        addVisPoint(&point, 0xffaaaaaa);
     }
 
     bool falseColor = color == 0xffffffff;
 
-    StateRacer* points = (StateRacer*)malloc(sizeof(StateRacer) * dist * output_scale * 1.5);
-    bool edgepath_ok = stateRacerMath->edgePath(pointA, pointB, points, dist * output_scale * 1.5);
+    int pointCount = dist * output_scale * 2;
+    StateRacer* points = (StateRacer*)malloc(sizeof(StateRacer) * pointCount);
+    bool edgepath_ok = stateRacerMath->edgePath(pointA, pointB, points, pointCount);
 
     if (edgepath_ok) {
-        for (int i = 0; i < dist * output_scale * 1.5; i++) {
+        for (int i = 0; i < pointCount; i++) {
             if (falseColor) {
-                uint8_t brightness = fmin(255, points[i].v / vmax * 255);
-                *((uint8_t *) &color + 0) = 255 - brightness;
-                *((uint8_t *) &color + 1) = brightness;
-                *((uint8_t *) &color + 2) = 0;
+                set_pixel_from_colormap(points[i].v / vmax, &color);
             }
             addVisPoint(&points[i], color);
         }

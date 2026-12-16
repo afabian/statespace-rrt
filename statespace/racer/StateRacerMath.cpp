@@ -95,13 +95,16 @@ void StateRacerMath::generateStateTransitionLUT() {
                     int idx = lutindex(vi, final.x, final.y);
                     if (idx != -1) {
                         ModelRacerEdgeCost *cost = &lut[idx];
-                        cost->brake = brake;
-                        cost->gas = gas;
-                        cost->steering = steering;
-                        cost->dt = t;
-                        cost->vf = final.v;
-                        cost->hf = final.h;
-                        cost->cost = t; // cost function is time
+                        // multiple points can end up rounding to the same LUT index.  In that case keep the one with the lowest cost.
+                        if (cost->cost == 0 || cost->cost > t) {
+                            cost->brake = brake;
+                            cost->gas = gas;
+                            cost->steering = steering;
+                            cost->dt = t;
+                            cost->vf = final.v;
+                            cost->hf = final.h;
+                            cost->cost = t; // cost function is time
+                        }
 
                         // todo: figure out how to turn these points into outlines of solid sections, and paint in those sections
                     }
@@ -152,12 +155,12 @@ ModelRacerEdgeCost* StateRacerMath::edgeCostObj(StateRacer *source, StateRacer *
     // tranform this segment so that it's origin is (0, 0) and its initial heading is 0
     // then look up the segment in the LUT
 
-    float heading = atan2(dest->x - source->x, dest->y - source->y);
-    float dHeading = heading - source->h;
-
     double dx = dest->x - source->x;
     double dy = dest->y - source->y;
     double dist = hypot(dx, dy);
+
+    float heading = atan2(dx, dy);
+    float dHeading = heading - source->h;
 
     StateRacer dest_relative_to_origin;
     dest_relative_to_origin.x = dist * sin(dHeading);
@@ -174,12 +177,18 @@ float StateRacerMath::edgeCost(StateRacer *source, StateRacer *dest, StateRacer 
     ModelRacerEdgeCost* obj = edgeCostObj(source, dest);
     float output = INFINITY;
     if (obj) {
-        float heading = atan2f(dest->x - source->x, dest->y - source->y);
-        output= obj->cost;
+        output = obj->cost;
         if (dest_updated != nullptr) {
+            // one of the ways edgeCost is called is when we're checking a new sampled state to see if we can connect it to an existing state.
+            // in that case, we check to see if there's an existing state and set of controls that will to our current position, but not velocity and heading
+            // if we find we, we reset our new sample's velocity and heading to what we end up with after reaching that state.
             *dest_updated = *dest;
             dest_updated->v = obj->vf;
-            dest_updated->h = obj->hf + heading;
+            double dx = dest->x - source->x;
+            double dy = dest->y - source->y;
+            float heading = atan2(dx, dy);
+            float dHeading = heading - source->h;
+            dest_updated->h = obj->hf + heading /* WRONG! */;
         }
     }
     return output;

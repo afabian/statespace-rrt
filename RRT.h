@@ -16,6 +16,7 @@ public:
     void setStartState(State* state);
     void setGoalState(State* state, float _goal_threshold_percent);
     void configureSampling(int _passes, bool _allow_costly_nodes);
+    void configureGoalBias(float _goal_bias_pct);
     void configureRewiring(bool _enabled, float _neighborhood_threshold_percent, int _passes);
     void configureDebugOutput(bool _sampling, bool _rewire, std::string _filename_prefix, int width, int height);
     void run();
@@ -34,6 +35,8 @@ private:
     float calc_neighborhood_distance_threshold();
     void delete_high_cost_nodes(float cost_threshold);
     void rewireNode(Node<State>* target);
+    void build_child_index();
+    void set_parent(Node<State>* child, Node<State>* parent);
     void apply_cost_delta_recursive(Node<State>* node, float cost_delta);
     void debugOutputSample(int iteration);
     void debugOutputRewire(int iteration);
@@ -53,6 +56,8 @@ private:
     bool allow_costly_nodes = false;
 
     int sampling_passes = 1;
+
+    float goal_bias_pct = 0;
 
     bool rewiring_enabled = false;
     float rewiring_neighbor_threshold = NEIGHBORHOOD_THRESHOLD_PERCENT_DEFAULT;

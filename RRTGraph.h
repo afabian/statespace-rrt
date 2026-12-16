@@ -5,7 +5,7 @@
 #include <map>
 #include <string>
 
-#define RRTGRAPH_MAX_NODE_COUNT 100001
+#define RRTGRAPH_MAX_NODE_COUNT 200001
 
 template <class State>
 class Node {
@@ -15,6 +15,10 @@ public:
     Node* parent;
     Node* next;
     Node* prev;
+    // child_first/sibling_next index the parent relationship in the forward direction.
+    // Only valid between RRT::build_child_index() and the end of that rewiring pass.
+    Node* child_first;
+    Node* sibling_next;
 };
 
 template <class State>

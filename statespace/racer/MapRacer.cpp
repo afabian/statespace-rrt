@@ -115,5 +115,5 @@ void MapRacer::getBounds(StateRacer *minimums, StateRacer *maximums) {
 
 bool MapRacer::getPixelIsObstacle(int width_pos, int height_pos) {
     // coordinate system is +x right, +y up
-    return grayscale[grayoffset(width_pos, image_height - height_pos - 1)] < 0.5f;
+    return grayscale[grayoffset(width_pos, image_height - height_pos - 2)] < 0.5f;
 }

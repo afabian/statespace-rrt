@@ -34,6 +34,7 @@ void main_2d_walls() {
     rrt.setStartState(&start);
     rrt.setGoalState(&goal, 0.01);
     rrt.configureSampling(5001, false);
+    rrt.configureGoalBias(5);
     rrt.configureRewiring(true, 0.05, 10);
     rrt.configureDebugOutput(true, true, "output/2d/walls/", 0, 0);
     rrt.run();
@@ -49,6 +50,7 @@ void main_2d_field() {
     rrt.setStartState(&start);
     rrt.setGoalState(&goal, 0.01);
     rrt.configureSampling(5001, false);
+    rrt.configureGoalBias(5);
     rrt.configureRewiring(true, 0.05, 10);
     rrt.configureDebugOutput(true, true, "output/2d/field/", 0, 0);
     rrt.run();
@@ -64,6 +66,7 @@ void main_2d_elevation() {
     rrt.setStartState(&start);
     rrt.setGoalState(&goal, 0.01);
     rrt.configureSampling(10001, false);
+    rrt.configureGoalBias(5);
     rrt.configureRewiring(true, 0.05, 10);
     rrt.configureDebugOutput(true, true, "output/2d/elevation/", 0, 0);
     rrt.run();
@@ -101,14 +104,14 @@ void main_floater() {
 }
 
 void main_racer() {
-    //MapRacer map("maps/racer/lagunaseca.png", 10, 0.25, 0, 0.5, 0.15);
-    MapRacer map("maps/racer/lagunaseca.png", 5, 0, 0, 0.5, 1);
+    MapRacer map("maps/racer/lagunaseca.png", 10, 0.25, 0, 0.5, 0.15);
+    //MapRacer map("maps/racer/lagunaseca.png", 10);
     map.configureVis(60);
     ModelRacer model(150, 30, 2, 0.1, 0.0012, 0.001);
     StateRacerMath state_math;
     state_math.setMax(60, 2, 100, 100);
     state_math.setRes(20, 1000, 1000);
-    state_math.setSteps(20, 20, 40, 100);
+    state_math.setSteps(20, 40, 80, 250);
     state_math.setModel(&model);
     state_math.setVis("output/racer/math/");
     RRT<StateRacer,StateRacerMath,MapRacer> rrt(&map, &state_math);
@@ -116,7 +119,7 @@ void main_racer() {
     StateRacer goal(390, 35, 0, -M_PI_2);
     rrt.setStartState(&start);
     rrt.setGoalState(&goal, 0.1);
-    rrt.configureSampling(20000, false);
+    rrt.configureSampling(1000, false);
     rrt.configureRewiring(true, 0.05, 2);
     rrt.configureDebugOutput(true, true, "output/racer/rrt/", 0, 0);
     rrt.run();

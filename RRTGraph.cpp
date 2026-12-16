@@ -4,6 +4,7 @@
 #include "RRTGraph.h"
 #include <sstream>
 #include <cmath>
+#include <cstdlib>
 #include <iostream>
 
 using namespace std;
@@ -15,7 +16,7 @@ RRTGraph<State>::RRTGraph() {
 
 template<class State>
 RRTGraph<State>::~RRTGraph() {
-    delete nodes;
+    free(nodes);
 }
 
 template<class State>
@@ -38,6 +39,8 @@ Node<State>* RRTGraph<State>::addNode(State* _state) {
     nodes[nodes_next_index].parent = nullptr;
     nodes[nodes_next_index].next = nullptr;
     nodes[nodes_next_index].prev = node_last;
+    nodes[nodes_next_index].child_first = nullptr;
+    nodes[nodes_next_index].sibling_next = nullptr;
     if (node_first == nullptr) {
         node_first = &nodes[nodes_next_index];
     }
@@ -67,6 +70,11 @@ void RRTGraph<State>::delNode(Node<State>* node) {
     if (node == node_first) {
         node_first = node->next;
     }
+    if (node == node_last) {
+        node_last = node->prev;
+    }
+    // node's own next/prev are deliberately left intact: delete_high_cost_nodes() advances
+    // through node->next after deleting node.
     nodes_size--;
 }
 

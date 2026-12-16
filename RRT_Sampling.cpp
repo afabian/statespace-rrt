@@ -2,13 +2,24 @@
 #define RRT_SAMPLING_CPP
 
 #include "RRT.h"
+#include "utils.h"
 
 #include <cfloat>
+#include <cstdlib>
 
 template<class State, class StateMath, class Map>
 void RRT<State, StateMath, Map>::configureSampling(int _passes, bool _allow_costly_nodes) {
     sampling_passes = _passes;
     allow_costly_nodes = _allow_costly_nodes;
+}
+
+// Fraction of samples drawn at the goal instead of uniformly, so the goal is connected
+// deliberately rather than only when a uniform sample happens to land within
+// goal_distance_threshold.  0 disables it.  Values near 100 starve exploration and, once the
+// goal connection is already optimal, leave addRandomSample() with nothing it can accept.
+template<class State, class StateMath, class Map>
+void RRT<State, StateMath, Map>::configureGoalBias(float _goal_bias_pct) {
+    goal_bias_pct = minmax(_goal_bias_pct, 0.0f, 100.0f);
 }
 
 template<class State, class StateMath, class Map>
@@ -25,7 +36,12 @@ void RRT<State,StateMath,Map>::addRandomSample() {
 
     bool suitable_found = false;
     while (!suitable_found) {
-        candidate = state_math->getRandomState();
+        if (goal_bias_pct > 0 && (float)rand() / (float)RAND_MAX * 100.0f < goal_bias_pct) {
+            candidate = goal.state;
+        }
+        else {
+            candidate = state_math->getRandomState();
+        }
         nearest = getNearestNode(&candidate);
         if (nearest != nullptr) {
             if (!state_math->edgeInObstacle(&nearest->state, &candidate)) {
