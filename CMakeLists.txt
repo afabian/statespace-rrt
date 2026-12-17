@@ -5,6 +5,16 @@ set(CMAKE_CXX_STANDARD 14)
 
 include_directories(.)
 
+# motion/ is a symlink to ../../maverick/code/libs/core/motion, so the solver library tracks
+# maverick rather than being vendored here.  The floater state space is its only consumer.  Fail
+# early and clearly if the maverick checkout is not a sibling of this repository, because
+# otherwise the error is a confusing cascade of missing headers.
+if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/motion/Motion1DInterfaceSingle.h")
+    message(FATAL_ERROR
+        "motion/ does not resolve.  It is a symlink to ../../maverick/code/libs/core/motion; "
+        "either check maverick out alongside this repository, or repoint the symlink.")
+endif()
+
 find_package(PNG REQUIRED)
 include_directories(${PNG_INCLUDE_DIR})
 
@@ -88,6 +98,8 @@ add_executable(main
         motion/Motion1DPositionVelocityAccelSingleTimed.h
         motion/Motion1DPositionVelocityAccelDoubleTimed.cpp
         motion/Motion1DPositionVelocityAccelDoubleTimed.h
+        motion/QuarticRoots.cpp
+        motion/QuarticRoots.h
 )
 
 target_link_libraries(main ${PNG_LIBRARY})

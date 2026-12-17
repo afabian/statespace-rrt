@@ -44,14 +44,21 @@ void RRT<State,StateMath,Map>::addRandomSample() {
         }
         nearest = getNearestNode(&candidate);
         if (nearest != nullptr) {
-            if (!state_math->edgeInObstacle(&nearest->state, &candidate)) {
-                // edgeCost can modify candidate if it has parameters that are meant to be set after finding a solution.
-                // this is essentially part of the sampling process, but instead of sampling all random values, we sample
-                // some random values and then generate the rest based on a working solution.
-                // todo: does this indicate a problem?
-                float edgecost = state_math->edgeCost(&nearest->state, &candidate, &candidate_from_edge_calc);
-                float cost = nearest->cost + edgecost;
-                if ((cost < goal.cost || allow_costly_nodes) && cost < INFINITY) {
+            // Cost is evaluated before the obstacle check, matching rewireNode.  Both gates have to
+            // pass, so the order does not change which samples are accepted, but it does decide
+            // which plug-in call gets skipped.  For a plug-in whose collision check is the dearer
+            // of the two it is the difference between paying for it on every candidate and paying
+            // only on candidates that could be used: floater walks the whole edge through its
+            // motion solver to check it, against a single solve to cost it.
+            //
+            // edgeCost can modify candidate if it has parameters that are meant to be set after finding a solution.
+            // this is essentially part of the sampling process, but instead of sampling all random values, we sample
+            // some random values and then generate the rest based on a working solution.
+            // todo: does this indicate a problem?
+            float edgecost = state_math->edgeCost(&nearest->state, &candidate, &candidate_from_edge_calc);
+            float cost = nearest->cost + edgecost;
+            if ((cost < goal.cost || allow_costly_nodes) && cost < INFINITY) {
+                if (!state_math->edgeInObstacle(&nearest->state, &candidate)) {
                     suitable_found = true;
                     newnode = graph.addNode(&candidate_from_edge_calc, nearest, cost);
 
@@ -69,9 +76,9 @@ void RRT<State,StateMath,Map>::addRandomSample() {
 
                     double goal_distance = state_math->distance(&newnode->state, &goal.state);
                     if (goal_distance < goal_distance_threshold) {
-                        if (!state_math->edgeInObstacle(&newnode->state, &goal.state)) {
-                            float goal_cost = newnode->cost + state_math->edgeCost(&newnode->state, &goal.state);
-                            if (goal_cost < goal.cost) {
+                        float goal_cost = newnode->cost + state_math->edgeCost(&newnode->state, &goal.state);
+                        if (goal_cost < goal.cost) {
+                            if (!state_math->edgeInObstacle(&newnode->state, &goal.state)) {
                                 goal.cost = goal_cost;
                                 goal.parent = newnode;
                                 if (!allow_costly_nodes) {

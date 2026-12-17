@@ -30,6 +30,7 @@ void MapFloater::addVisPoint(StateFloater *point, unsigned int color, bool big) 
     if (point->y < 0 || point->y >= image_height) return;
 
     if (big) {
+        // The four neighbours plus the point itself, which the plus shape would otherwise omit.
         StateFloater point2 = *point; point2.t++;
         addVisPoint(&point2, color);
         point2 = *point; point2.t--;
@@ -38,14 +39,17 @@ void MapFloater::addVisPoint(StateFloater *point, unsigned int color, bool big) 
         addVisPoint(&point2, color);
         point2 = *point; point2.y--;
         addVisPoint(&point2, color);
+        point2 = *point;
+        addVisPoint(&point2, color);
     }
 
     else {
         png_bytep row = vis_rows[(int) point->y];
+        // Output is PNG_COLOR_TYPE_RGBA, so byte 0 is red.  color is 0xRRGGBB.
         uint8_t newpoint[4];
-        newpoint[0] = (color >> 0) & 0x000000ff;
+        newpoint[0] = (color >> 16) & 0x000000ff;
         newpoint[1] = (color >> 8) & 0x000000ff;
-        newpoint[2] = (color >> 16) & 0x000000ff;
+        newpoint[2] = (color >> 0) & 0x000000ff;
         newpoint[3] = 255;
 
         row[(int) point->t * 4 + 0] = row[(int) point->t * 4 + 0] / 2 + newpoint[0] / 2;
@@ -112,19 +116,22 @@ void MapFloater::add_state_display(StateFloater state) {
     int y0 = image_height + (accel_chart_height / 2);
     int y1 = image_height + (accel_chart_height / 2) - (state.vy * accel_scale);
 
-    png_bytep row = vis_rows[y0];
-    row[(int) t * 4 + 0] = (color >> 0) & 0x000000ff;
-    row[(int) t * 4 + 1] = (color >> 8) & 0x000000ff;
-    row[(int) t * 4 + 2] = (color >> 16) & 0x000000ff;
-    row[(int) t * 4 + 3] = 255;
+    // t indexes within a row, so it needs the same bounds test the y loop already has.
+    if (t >= 0 && t < image_width) {
+        png_bytep row = vis_rows[y0];
+        row[(int) t * 4 + 0] = (color >> 16) & 0x000000ff;
+        row[(int) t * 4 + 1] = (color >> 8) & 0x000000ff;
+        row[(int) t * 4 + 2] = (color >> 0) & 0x000000ff;
+        row[(int) t * 4 + 3] = 255;
 
-    for (int y=y0; y!=y1; y+=sign(y1-y0)) {
-        if (y >= 0 && y < image_height + accel_chart_height) {
-            png_bytep row = vis_rows[y];
-            row[(int) t * 4 + 0] = (color >> 0) & 0x000000ff;
-            row[(int) t * 4 + 1] = (color >> 8) & 0x000000ff;
-            row[(int) t * 4 + 2] = (color >> 16) & 0x000000ff;
-            row[(int) t * 4 + 3] = 255;
+        for (int y=y0; y!=y1; y+=sign(y1-y0)) {
+            if (y >= 0 && y < image_height + accel_chart_height) {
+                png_bytep chart_row = vis_rows[y];
+                chart_row[(int) t * 4 + 0] = (color >> 16) & 0x000000ff;
+                chart_row[(int) t * 4 + 1] = (color >> 8) & 0x000000ff;
+                chart_row[(int) t * 4 + 2] = (color >> 0) & 0x000000ff;
+                chart_row[(int) t * 4 + 3] = 255;
+            }
         }
     }
 
@@ -148,8 +155,6 @@ void MapFloater::renderVis(std::string pngfile) {
 }
 
 void MapFloater::write_png(std::string filename_prefix) {
-    int y;
-
     FILE *fp = fopen((filename_prefix + ".png").c_str(), "wb");
     if(!fp) abort();
 

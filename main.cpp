@@ -91,7 +91,7 @@ void main_3d() {
 void main_floater() {
     MapFloater map("maps/floater/floater.png", 300);
     StateFloaterMath state_math(20, 1);
-    RRT<StateFloater,StateFloaterMath,MapFloater> rrt(&map, &state_math);
+    RRT<StateFloater,StateFloaterMath> rrt(&map, &state_math);
     StateFloater start{50, 550, 0};
     StateFloater goal(950, 50, 0);
     rrt.setStartState(&start);

@@ -10,18 +10,15 @@ friend class MapFloater;
 
 public:
     StateFloater();
-    StateFloater(double _t, double _y, double _vy);    
-    StateFloater get();
-    void set(StateFloater source);
-    void set(StateFloater* source);
+    StateFloater(double _t, double _y, double _vy);
     void set(double _t, double _y, double _vy);
-    std::string toString();
-    bool operator==(const StateFloater &other);
+    std::string toString() const;
+    bool operator==(const StateFloater& other) const;
 
 protected:
-    double t;
-    double y;
-    double vy;
+    double t = 0;
+    double y = 0;
+    double vy = 0;
 
 };
 

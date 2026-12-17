@@ -12,6 +12,13 @@ class MapFloater {
 
 public:
     MapFloater(std::string pngfile, float _accel_scale);
+    ~MapFloater();
+
+    // Owns raw row and grayscale buffers, so copying would double-free them.  Nothing copies a
+    // MapFloater today; the engine holds it by pointer.
+    MapFloater(const MapFloater&) = delete;
+    MapFloater& operator=(const MapFloater&) = delete;
+
     void setStateFloaterMath(StateFloaterMath* _stateFloaterMath);
     void getBounds(StateFloater* minimums, StateFloater* maximums);
     void configureVis(int width, int height);

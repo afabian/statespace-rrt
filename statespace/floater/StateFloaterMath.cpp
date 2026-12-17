@@ -1,6 +1,7 @@
 #include "StateFloaterMath.h"
 #include <cmath>
 #include <iostream>
+#include <vector>
 
 ///////////////////////////////////////////////  SETUP  //////////////////////////////////////////////////
 
@@ -28,21 +29,26 @@ bool StateFloaterMath::pointInObstacle(StateFloater *point) {
 
 bool StateFloaterMath::edgeInObstacle(StateFloater *source, StateFloater *dest) {
     bool in_obstacle = false;
-    int points = dest->t - source->t;
-    float *t = (float *) malloc(sizeof(float) * points);
-    float *p = (float *) malloc(sizeof(float) * points);
-    float *a = (float *) malloc(sizeof(float) * points);
-    edgePath(source, dest, t, p, a, points);
+
+    // Round up and add the closing sample, the same count addVisLine already uses, floored at
+    // two so the endpoints are always sampled.  Truncating the time span instead left any edge
+    // shorter than one time unit with zero sample points, so it was accepted without a single
+    // collision check, and a span in [1, 2) produced one point, which made edgePath divide by
+    // zero and poison the sample time with NaN.
+    int points = (int)ceilf(dest->t - source->t) + 1;
+    if (points < 2) {
+        points = 2;
+    }
+
+    std::vector<float> t(points), p(points), a(points);
+    edgePath(source, dest, t.data(), p.data(), a.data(), points);
     for (int i = 0; i < points; i++) {
         StateFloater point(t[i], p[i], 0);
         if (pointInObstacle(&point)) {
             in_obstacle = true;
             break;
-        };
+        }
     }
-    free(t);
-    free(p);
-    free(a);
     return in_obstacle;
 }
 
@@ -50,10 +56,18 @@ bool StateFloaterMath::edgeInObstacle(StateFloater *source, StateFloater *dest) 
 
 float StateFloaterMath::edgeCost(StateFloater *source, StateFloater *dest, StateFloater *dest_updated) {
 
-    // check for impossible scenarios and return an infinite cost
+    // Written first and unconditionally: the engine inserts *dest_updated rather than *dest, so
+    // leaving it unwritten on an impossible-geometry path would store an uninitialised state.
+    if (dest_updated != nullptr) {
+        *dest_updated = *dest;
+    }
 
-    if (dest->t < source->t) return INFINITY;
-    if (dest->t == source->t && (dest->y != source->y || dest->vy != source->vy)) return INFINITY;
+    // Time only runs forward, and a move that takes no time cannot change the state.
+    bool geometry_possible = dest->t > source->t ||
+                             (dest->t == source->t && dest->y == source->y && dest->vy == source->vy);
+    if (!geometry_possible) {
+        return INFINITY;
+    }
 
     // the cost is the amount of energy/thrust it takes to move from the initial state to the final state
     // not all moves are possible, and impossible moves return infinity
@@ -84,19 +98,17 @@ float StateFloaterMath::edgeCost(StateFloater *source, StateFloater *dest, State
     float time_ratio = problem_time == 0 ? 0 : solution_time / problem_time;
     if (time_ratio > 1.01f || time_ratio < 0.99f) ai = INFINITY;
 
-    if (dest_updated != nullptr) {
-        *dest_updated = *dest;
-    }
-
     return ai;
 }
 
-void StateFloaterMath::edgePath(StateFloater *source, StateFloater *dest, float t[], float p[], float a[], float pointCount) {
+void StateFloaterMath::edgePath(StateFloater *source, StateFloater *dest, float t[], float p[], float a[], int pointCount) {
     Motion1DPositionVelocityAccelSingleTimed motion;
     configureMotionPlanner(&motion, source, dest);
     motion.reset_state();
-    // this should include a point at the source point and at the destination point, as well as intermediate points
-    float dt = (dest->t - source->t) / (pointCount-1);
+    // With at least two points this puts a sample on the source and on the destination, with the
+    // rest spread evenly between.  One point is a degenerate request, from a zero-length edge, and
+    // dividing by pointCount - 1 there would be a division by zero whose NaN reached the map.
+    float dt = (pointCount > 1) ? (dest->t - source->t) / (pointCount - 1) : 0.0f;
     motion.configure_dt(dt);
     for (int i=0; i<pointCount; i++) {
         t[i] = source->t + i * dt;
@@ -128,8 +140,22 @@ double StateFloaterMath::distance(StateFloater *source, StateFloater *dest) {
     return dist;
 }
 
+// Cheap stand-in for distance(), used by the engine only to filter rewire candidates.  Returning
+// 0 admits every node, so rewiring considers the whole graph and pays a motion solve per node per
+// target.  That is the single largest cost in this plug-in, but it is deliberate, and the obvious
+// fix is wrong here.
+//
+// Measured: replacing this with Manhattan over (t, y, vy), the convention the 2D and 3D plug-ins
+// use, cut the run from 510s to 134s but drove the goal cost from 4.25 to 57.29, over thirteen
+// times worse.  The reason is that t is time and every edge spans it, so cheap solutions are long
+// gentle manoeuvres with a large dt, while the engine's neighbourhood threshold works out to about
+// 58 over a t axis spanning 1000.  Any distance that charges for dt therefore excludes exactly the
+// long-span edges that make a path cheap.
+//
+// A real fix measures only the axes where proximity matters, dropping t, and widens the threshold
+// to suit; that changes results and needs validating against the oracle, so it is not a drop-in.
 double StateFloaterMath::approx_distance(StateFloater *a, StateFloater *b) {
-    return 0; // TODO Fix?
+    return 0;
 }
 
 ////////////////////////////////////////// SAMPLE GENERATION /////////////////////////////////////////////

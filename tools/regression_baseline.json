@@ -21,9 +21,9 @@
       "seconds": 369.8
     },
     "floater": {
-      "cost": "4.01684",
-      "nodes": 20000,
-      "seconds": 439.1
+      "cost": "4.24633",
+      "nodes": 19782,
+      "seconds": 478.0
     },
     "racer": {
       "cost": "inf",

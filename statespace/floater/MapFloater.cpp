@@ -1,6 +1,10 @@
 #include <cmath>
 #include <cstdint>
 #include "MapFloater.h"
+#include <cstdlib>
+#include <cstring>
+#include <cerrno>
+#include <iostream>
 
 MapFloater::MapFloater(std::string pngfile, float _accel_scale) {
     accel_scale = _accel_scale;
@@ -9,12 +13,33 @@ MapFloater::MapFloater(std::string pngfile, float _accel_scale) {
     resetVis();
 }
 
+MapFloater::~MapFloater() {
+    if (image_rows != nullptr) {
+        for (int y = 0; y < image_height; y++) {
+            free(image_rows[y]);
+        }
+        free(image_rows);
+    }
+    if (vis_rows != nullptr) {
+        // vis_rows is taller than the map by accel_chart_height, matching load_png.
+        for (int y = 0; y < image_height + accel_chart_height; y++) {
+            free(vis_rows[y]);
+        }
+        free(vis_rows);
+    }
+    free(grayscale);
+}
+
 void MapFloater::setStateFloaterMath(StateFloaterMath *_stateFloaterMath) {
     stateFloaterMath = _stateFloaterMath;
 }
 
 void MapFloater::load_png(std::string pngfile) {
     FILE *fp = fopen(pngfile.c_str(), "rb");
+    if (!fp) {
+        std::cerr << "MapFloater: cannot open " << pngfile << ": " << strerror(errno) << std::endl;
+        abort();
+    }
 
     png_structp png = png_create_read_struct(PNG_LIBPNG_VER_STRING, NULL, NULL, NULL);
     if(!png) abort();
@@ -62,6 +87,14 @@ void MapFloater::load_png(std::string pngfile) {
     png_read_update_info(png, info);
 
     if (image_rows) abort();
+
+    // make_grayscale() and the vis code both index rows as 4 bytes per pixel.  The transforms
+    // above are meant to guarantee that; check rather than trust.
+    if (png_get_rowbytes(png, info) != (png_size_t)image_width * 4) {
+        std::cerr << "MapFloater: " << pngfile << " decoded to " << png_get_rowbytes(png, info)
+                  << " bytes per row, expected " << (image_width * 4) << " (RGBA8)" << std::endl;
+        abort();
+    }
 
     image_rows = (png_bytep*)malloc(sizeof(png_bytep) * image_height);
     for(int y = 0; y < image_height; y++) {
