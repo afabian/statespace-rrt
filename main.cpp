@@ -38,7 +38,7 @@ void main_2d_walls() {
     rrt.configureRewiring(true, 5, 10);
     rrt.configureDebugOutput(true, true, "output/2d/walls/");
     rrt.run();
-    cout << "2d Walls: Final path cost: " << rrt.getGoalCost() << endl;
+    cout << "2d Walls: Final path cost: " << rrt.getGoalCost() << ", nodes: " << rrt.getNodeCount() << endl;
 }
 
 void main_2d_field() {
@@ -54,7 +54,7 @@ void main_2d_field() {
     rrt.configureRewiring(true, 5, 10);
     rrt.configureDebugOutput(true, true, "output/2d/field/");
     rrt.run();
-    cout << "2D Field: Final path cost: " << rrt.getGoalCost() << endl;
+    cout << "2D Field: Final path cost: " << rrt.getGoalCost() << ", nodes: " << rrt.getNodeCount() << endl;
 }
 
 void main_2d_elevation() {
@@ -70,7 +70,7 @@ void main_2d_elevation() {
     rrt.configureRewiring(true, 5, 10);
     rrt.configureDebugOutput(true, true, "output/2d/elevation/");
     rrt.run();
-    cout << "2D Elevation: Final path cost: " << rrt.getGoalCost() << endl;
+    cout << "2D Elevation: Final path cost: " << rrt.getGoalCost() << ", nodes: " << rrt.getNodeCount() << endl;
 }
 
 void main_3d() {
@@ -85,7 +85,7 @@ void main_3d() {
     rrt.configureRewiring(true, 25, 10);
     rrt.configureDebugOutput(true, true, "output/3d/");
     rrt.run();
-    cout << "3D: Final path cost: " << rrt.getGoalCost() << endl;
+    cout << "3D: Final path cost: " << rrt.getGoalCost() << ", nodes: " << rrt.getNodeCount() << endl;
 }
 
 void main_floater() {
@@ -100,7 +100,7 @@ void main_floater() {
     rrt.configureRewiring(true, 5, 2);
     rrt.configureDebugOutput(true, true, "output/floater/");
     rrt.run();
-    cout << "Floater: Final path cost: " << rrt.getGoalCost() << endl;
+    cout << "Floater: Final path cost: " << rrt.getGoalCost() << ", nodes: " << rrt.getNodeCount() << endl;
 }
 
 void main_racer() {
@@ -123,7 +123,7 @@ void main_racer() {
     rrt.configureRewiring(true, 5, 2);
     rrt.configureDebugOutput(true, true, "output/racer/rrt/");
     rrt.run();
-    cout << "Racer: Final path cost: " << rrt.getGoalCost() << endl;
+    cout << "Racer: Final path cost: " << rrt.getGoalCost() << ", nodes: " << rrt.getNodeCount() << endl;
 }
 
 int main(int argc, char* argv[]) {

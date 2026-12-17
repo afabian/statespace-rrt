@@ -70,6 +70,18 @@ std::string RRT<State, StateMath, Map>::getDebugText() {
     return debugText;
 }
 
+// Node count is part of the regression oracle: a path cost can match while the tree that
+// produced it differs, so tools/regression.py compares both.
+template<class State, class StateMath, class Map>
+int RRT<State, StateMath, Map>::getNodeCount() {
+    return graph.size();
+}
+
+template<class State, class StateMath, class Map>
+Node<State>* RRT<State, StateMath, Map>::firstNode() {
+    return graph.first();
+}
+
 template<class State, class StateMath, class Map>
 float RRT<State, StateMath, Map>::getGoalCost() {
     return goal.cost;

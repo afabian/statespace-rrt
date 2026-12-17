@@ -2,6 +2,7 @@
 #include "utils.h"
 
 #include <cfloat>
+#include <iostream>
 #include <cstdlib>
 
 template<class State, class StateMath, class Map>
@@ -32,7 +33,9 @@ void RRT<State,StateMath,Map>::addRandomSample() {
     Node<State>* newnode = nullptr;
 
     bool suitable_found = false;
-    while (!suitable_found) {
+    int attempts = 0;
+    while (!suitable_found && attempts < sample_attempts_max) {
+        attempts++;
         if (goal_bias_pct > 0 && (float)rand() / (float)RAND_MAX * 100.0f < goal_bias_pct) {
             candidate = goal.state;
         }
@@ -81,6 +84,26 @@ void RRT<State,StateMath,Map>::addRandomSample() {
             }
         }
     }
+
+    if (!suitable_found) {
+        abandoned_samples++;
+        if (abandoned_samples == 1) {
+            std::cerr << "Warning: gave up on a sample after " << sample_attempts_max
+                      << " attempts.  Either no start state was set, the map admits no clear"
+                      << " edge, or the current best solution leaves almost nothing acceptable."
+                      << std::endl;
+        }
+    }
+}
+
+template<class State, class StateMath, class Map>
+void RRT<State, StateMath, Map>::configureSampleAttemptLimit(int _attempts) {
+    sample_attempts_max = max(1, _attempts);
+}
+
+template<class State, class StateMath, class Map>
+int RRT<State, StateMath, Map>::getAbandonedSampleCount() {
+    return abandoned_samples;
 }
 
 template <class State, class StateMath, class Map>

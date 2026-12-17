@@ -6,12 +6,7 @@
 
 template<class State>
 RRTGraph<State>::RRTGraph() {
-    nodes = (Node<State>*)malloc(RRTGRAPH_MAX_NODE_COUNT * sizeof(Node<State>));
-}
-
-template<class State>
-RRTGraph<State>::~RRTGraph() {
-    free(nodes);
+    nodes.reserve(RRTGRAPH_MAX_NODE_COUNT);
 }
 
 template<class State>
@@ -24,29 +19,33 @@ Node<State> *RRTGraph<State>::addNode(State *_state, Node<State> *_parent, float
 
 template <class State>
 Node<State>* RRTGraph<State>::addNode(State* _state) {
-    // Guards nodes_next_index, not nodes_size: delNode() decrements the live count but never
-    // reclaims the slot, so nodes_size understates how much of the pool has been consumed.
-    if (nodes_next_index == RRTGRAPH_MAX_NODE_COUNT) {
+    // Guards nodes.size(), the slot count consumed, not nodes_size, the live count: delNode()
+    // decrements the latter but never reclaims the slot, so it understates pool usage.  Growing
+    // past the reservation would reallocate and invalidate every Node pointer in the tree, so
+    // this check is what keeps those pointers valid, not just what reports exhaustion.
+    if (nodes.size() == RRTGRAPH_MAX_NODE_COUNT) {
         std::cerr << "Out of graph storage space!  Increase RRTGRAPH_MAX_NODE_COUNT." << std::endl;
         exit(1);
     }
 
-    nodes[nodes_next_index].state = *_state;
-    nodes[nodes_next_index].cost = NAN;
-    nodes[nodes_next_index].parent = nullptr;
-    nodes[nodes_next_index].next = nullptr;
-    nodes[nodes_next_index].prev = node_last;
-    nodes[nodes_next_index].child_first = nullptr;
-    nodes[nodes_next_index].sibling_next = nullptr;
+    nodes.emplace_back();
+    Node<State>& added = nodes.back();
+    added.state = *_state;
+    added.cost = NAN;
+    added.parent = nullptr;
+    added.next = nullptr;
+    added.prev = node_last;
+    added.child_first = nullptr;
+    added.sibling_next = nullptr;
     if (node_first == nullptr) {
-        node_first = &nodes[nodes_next_index];
+        node_first = &added;
     }
     if (node_last != nullptr) {
-        node_last->next = &nodes[nodes_next_index];
+        node_last->next = &added;
     }
-    node_last = &nodes[nodes_next_index];
+    node_last = &added;
     nodes_size++;
-    return &nodes[nodes_next_index++];
+    return &added;
 }
 
 template <class State>
@@ -107,8 +106,8 @@ std::string RRTGraph<State>::toString() {
     std::stringstream output;
     Node<State>* node = node_first;
     while (node != nullptr) {
-        int i = node - &nodes[0];
-        output << "Node " << i << " at " << node << ": " << nodes[i].state.toString()
+        int i = node - nodes.data();
+        output << "Node " << i << " at " << node << ": " << node->state.toString()
                << " parent=" << node->parent
                << " cost=" << node->cost
                << std::endl;

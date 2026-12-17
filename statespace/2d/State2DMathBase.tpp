@@ -59,6 +59,11 @@ float State2DMathBase<Derived>::edgeCost(State2D* pointA, State2D* pointB, State
     return iterations == 0 ? 0 : sum / iterations * length;
 }
 
+template <class Derived>
+float State2DMathBase<Derived>::edgeCostLowerBound(State2D* pointA, State2D* pointB) {
+    return hypotf(pointB->x - pointA->x, pointB->y - pointA->y);
+}
+
 ///////////////////////////////////////  DISTANCE CALCULATIONS  //////////////////////////////////////////
 
 template <class Derived>

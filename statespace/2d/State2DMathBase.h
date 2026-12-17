@@ -27,6 +27,11 @@ public:
     bool edgeInObstacle(State2D* pointA, State2D* pointB);
     float edgeCost(State2D* pointA, State2D* pointB, State2D* pointB_updated = nullptr);
 
+    // Optional engine hook.  Valid because pointCost() never returns less than 1.0 for either 2D
+    // plug-in, so edgeCost()'s mean-cost-times-length is never below the length itself.  Uses the
+    // same hypotf() edgeCost() uses, so the bound cannot exceed the cost through rounding.
+    float edgeCostLowerBound(State2D* pointA, State2D* pointB);
+
     double distance(State2D* source, State2D* dest);
     double approx_distance(State2D* source, State2D* dest);
 

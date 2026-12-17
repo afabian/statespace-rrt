@@ -4,9 +4,16 @@
 #include "RRTGraph.h"
 #include <string>
 #include <cmath>
+#include <vector>
+#include <ostream>
 
 const float GOAL_THRESHOLD_PCT_DEFAULT = 1.0f;
 const float NEIGHBORHOOD_THRESHOLD_PCT_DEFAULT = 1.0f;
+
+// Rejection sampling needs a ceiling.  Acceptance can legitimately become very unlikely once a
+// good solution exists and allow_costly_nodes is false, and is impossible outright if no start
+// state was set or the map admits no clear edge, either of which used to spin forever.
+const int SAMPLE_ATTEMPTS_MAX_DEFAULT = 100000;
 
 // The engine is generic over a state space supplied as three cooperating types.  This is the
 // whole contract: a plug-in that provides these compiles, and nothing else here is consulted.
@@ -56,6 +63,8 @@ public:
     void setGoalState(State* state, float _goal_threshold_pct);
     void configureSampling(int _passes, bool _allow_costly_nodes);
     void configureGoalBias(float _goal_bias_pct);
+    void configureSampleAttemptLimit(int _attempts);
+    int getAbandonedSampleCount();
     void configureRewiring(bool _enabled, float _neighborhood_threshold_pct, int _passes);
     // Vis dimensions are not taken here: Map::configureVis has a different signature per
     // plug-in (MapRacer takes a speed, not a size), so the caller configures the map directly.
@@ -68,6 +77,10 @@ public:
     void addDebugText(std::string text);
     std::string getDebugText();
     float getGoalCost();
+    int getNodeCount();
+    // Head of the node list, for walking the tree from outside the engine: tests use it to check
+    // invariants, and an external renderer would use it instead of the addVis* push API.
+    Node<State>* firstNode();
     void printFinalPath(std::ostream& out);
     void rewireAll();
 
@@ -81,7 +94,7 @@ private:
     void rewireNode(Node<State>* target);
     void build_child_index();
     void set_parent(Node<State>* child, Node<State>* parent);
-    void apply_cost_delta_recursive(Node<State>* node, float cost_delta);
+    void apply_cost_delta(Node<State>* node, float cost_delta);
     void debugOutputSample(int iteration);
     void debugOutputRewire(int iteration);
 
@@ -90,6 +103,10 @@ private:
     StateMath* state_math = nullptr;
 
     RRTGraph<State> graph;
+
+    // Reused across calls so propagating a cost change does not allocate; apply_cost_delta() is
+    // called tens of thousands of times per rewiring pass.
+    std::vector<Node<State>*> cost_delta_stack;
 
     Node<State>* start = nullptr;
     Node<State> goal;
@@ -102,6 +119,9 @@ private:
     int sampling_passes = 1;
 
     float goal_bias_pct = 0;
+
+    int sample_attempts_max = SAMPLE_ATTEMPTS_MAX_DEFAULT;
+    int abandoned_samples = 0;
 
     bool rewiring_enabled = false;
     float rewiring_neighbor_threshold_pct = NEIGHBORHOOD_THRESHOLD_PCT_DEFAULT;

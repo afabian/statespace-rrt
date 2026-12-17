@@ -3,6 +3,7 @@
 
 #include <cmath>
 #include <string>
+#include <vector>
 
 #define RRTGRAPH_MAX_NODE_COUNT 200001
 
@@ -25,7 +26,6 @@ class RRTGraph {
 
 public:
     RRTGraph();
-    ~RRTGraph();
     Node<State>* addNode(State* _state);
     Node<State>* addNode(State* _state, Node<State>* _parent, float _cost);
     void delNode(Node<State>*);
@@ -37,10 +37,18 @@ public:
     std::string toString();
 
 private:
-    Node<State>* nodes = nullptr;
+    // Reserved once to RRTGRAPH_MAX_NODE_COUNT in the constructor and never grown past it, so no
+    // reallocation can ever occur and every Node<State>* handed out stays valid for the life of
+    // the graph.  That pointer stability is load-bearing: parent, next, prev, child_first and
+    // sibling_next are all raw Node pointers, and RRT holds them across inserts.  addNode()'s
+    // capacity check is what enforces the invariant, so the two must stay in step.
+    //
+    // A vector rather than the malloc'd block it replaces, because malloc'd storage never began
+    // any object's lifetime: State was assigned into raw bytes and no ~State() ever ran, which
+    // made any State owning heap memory undefined behaviour on first insert.
+    std::vector<Node<State>> nodes;
     Node<State>* node_first = nullptr;
     Node<State>* node_last = nullptr;
-    int nodes_next_index = 0;
     int nodes_size = 0;
 
 };

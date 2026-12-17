@@ -1,0 +1,34 @@
+{
+  "scenarios": {
+    "2d_elevation": {
+      "cost": "2499.4",
+      "nodes": 9996,
+      "seconds": 10.3
+    },
+    "2d_field": {
+      "cost": "7961",
+      "nodes": 4997,
+      "seconds": 11.4
+    },
+    "2d_walls": {
+      "cost": "3459.73",
+      "nodes": 5001,
+      "seconds": 5.3
+    },
+    "3d": {
+      "cost": "256.263",
+      "nodes": 20002,
+      "seconds": 369.8
+    },
+    "floater": {
+      "cost": "4.01684",
+      "nodes": 20000,
+      "seconds": 439.1
+    },
+    "racer": {
+      "cost": "inf",
+      "nodes": 1001,
+      "seconds": 19.6
+    }
+  }
+}
