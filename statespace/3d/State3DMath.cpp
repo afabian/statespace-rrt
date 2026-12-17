@@ -51,10 +51,17 @@ bool State3DMath::edgeInObstacle(State3D *pointA, State3D *pointB) {
 /////////////////////////////////////////  COST CALCULATIONS  ////////////////////////////////////////////
 
 float State3DMath::pointCost(State3D *point) {
-    if (point->x < map->border.bound_lower.x || point->x > map->border.bound_upper.x) return INFINITY;
-    if (point->y < map->border.bound_lower.y || point->x > map->border.bound_upper.y) return INFINITY;
-    if (point->z < map->border.bound_lower.z || point->x > map->border.bound_upper.z) return INFINITY;
-    return pointInObstacle(point) ? INFINITY : 1;
+    // Each axis is tested against its own bound.  The y and z upper-bound tests previously both
+    // compared point->x, so a point above the border in y or z was reported as free.
+    bool outside =
+        point->x < map->border.bound_lower.x || point->x > map->border.bound_upper.x ||
+        point->y < map->border.bound_lower.y || point->y > map->border.bound_upper.y ||
+        point->z < map->border.bound_lower.z || point->z > map->border.bound_upper.z;
+    float cost = 1;
+    if (outside || pointInObstacle(point)) {
+        cost = INFINITY;
+    }
+    return cost;
 }
 
 float State3DMath::edgeCost(State3D *pointA, State3D *pointB, State3D *pointB_updated) {

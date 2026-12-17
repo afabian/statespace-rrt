@@ -19,9 +19,9 @@ public:
     bool operator==(const State3D &other);
 
 protected:
-    double x;
-    double y;
-    double z;
+    double x = 0;
+    double y = 0;
+    double z = 0;
 
 };
 

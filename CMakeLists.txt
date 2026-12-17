@@ -115,3 +115,28 @@ add_executable(main_modelracertest
         )
 
 target_link_libraries(main_rrtgraphtest ${PNG_LIBRARY})
+
+# Unit tests.  Run from the repository root so the relative map paths resolve:
+#   cmake --build build --target unit_tests && ./build/unit_tests
+# An optional argument filters by suite or test name substring.
+add_executable(unit_tests
+        tests/test_framework.h
+        tests/test_framework.cpp
+        tests/toy_state_space.h
+        tests/test_utils.cpp
+        tests/test_rrtgraph.cpp
+        tests/test_rrt_engine.cpp
+        tests/test_2d.cpp
+        tests/test_3d.cpp
+        utils.cpp
+        statespace/2d/State2D.cpp
+        statespace/2d/State2DMath.cpp
+        statespace/2d/State2DElevationMath.cpp
+        statespace/2d/Map2D.cpp
+        statespace/2d/Map2DVis.cpp
+        statespace/3d/State3D.cpp
+        statespace/3d/State3DMath.cpp
+        statespace/3d/Map3D.cpp
+        statespace/3d/Map3DVis.cpp
+)
+target_link_libraries(unit_tests ${PNG_LIBRARY})
