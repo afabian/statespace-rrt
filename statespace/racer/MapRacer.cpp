@@ -114,6 +114,16 @@ void MapRacer::getBounds(StateRacer *minimums, StateRacer *maximums) {
 }
 
 bool MapRacer::getPixelIsObstacle(int width_pos, int height_pos) {
-    // coordinate system is +x right, +y up
-    return grayscale[grayoffset(width_pos, image_height - height_pos - 2)] < 0.5f;
+    // Coordinate system is +x right, +y up, so the row index is flipped against the image, which
+    // stores rows top-down.  The flip subtracted 2 rather than 1, which made row 0 of the image
+    // unreachable and, at height_pos == image_height - 1, indexed row -1: a read before the start
+    // of the grayscale buffer.
+    //
+    // Out of range reads as obstacle, which is the safe direction for a planner: it refuses to
+    // route through what it cannot see rather than treating it as clear.
+    bool obstacle = true;
+    if (width_pos >= 0 && width_pos < image_width && height_pos >= 0 && height_pos < image_height) {
+        obstacle = grayscale[grayoffset(width_pos, image_height - height_pos - 1)] < 0.5f;
+    }
+    return obstacle;
 }

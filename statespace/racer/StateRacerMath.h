@@ -21,6 +21,7 @@ public:
     void setMax(float _V_MAX, float _T_MAX, float _X_MAX, float _Y_MAX);
     void setRes(int _LUT_V_RES, int _LUT_X_RES, int _LUT_Y_RES);
     void setSteps(int _V_STEPS, int _A_STEPS, int _S_STEPS, int _T_STEPS);
+    void setLutSearchRadius(int _cells);
 
     void setModel(ModelRacer* _model);
 
@@ -44,6 +45,7 @@ public:
 
 protected:
     void generateStateTransitionLUT();
+    ModelRacerEdgeCost* findNearestPopulated(float v0, float dforwardf, float drightf);
 
     StateRacer minimums, maximums;
     StateRacer scale, shift;
@@ -68,6 +70,14 @@ protected:
     int T_STEPS = 100;
 
     ModelRacerEdgeCost* lut = nullptr;
+
+    // How far edgeCostObj() looks for a populated cell, in cells.  0 means exact-cell only, which
+    // is the original behaviour and the default: widening the search raises the hit rate against a
+    // table that is only ~0.4% occupied, but the entry it returns describes a transition ending up
+    // to radius*0.2 units from the displacement asked for, so the stored velocity and heading stop
+    // corresponding exactly to the stored position.  Measured: widening it does NOT make the racer
+    // scenario reach its goal, because that is blocked elsewhere (see findNearestPopulated).
+    int lut_search_radius = 0;
 
     StateRacerMathVis vis;
 };

@@ -1,5 +1,6 @@
 #include <cmath>
 #include "StateRacerMathVis.h"
+#include <cstdlib>
 #include "utils.h"
 
 void StateRacerMathVis::setOutputPath(std::string _outputPath) {
@@ -28,10 +29,12 @@ void StateRacerMathVis::renderLUT(ModelRacerEdgeCost *lut, int _vres, int _xres,
     yres = _yres;
     vmax = _vmax;
 
-    // allocate memory for the image
+    // allocate memory for the image.  Each row holds xres RGBA pixels; the size was previously
+    // sizeof(png_bytep) * xres, which happens to be large enough on a 64-bit build but says the
+    // wrong thing and would be exactly the wrong size for any other channel count.
     vis_rows = (png_bytep*)malloc(sizeof(png_bytep) * yres);
     for(int y = 0; y < yres; y++) {
-        vis_rows[y] = (png_byte*)malloc(sizeof(png_bytep) * xres);
+        vis_rows[y] = (png_byte*)malloc(sizeof(png_byte) * xres * 4);
     }
 
     // find the max cost anywhere in the data
@@ -68,10 +71,16 @@ void StateRacerMathVis::renderLUT(ModelRacerEdgeCost *lut, int _vres, int _xres,
         write_png(outputPath + "lut_v" + std::to_string((int) floor(v0)));
     }
 
+    // The rows are only needed by write_png above.  They were allocated afresh on every call and
+    // never released, leaking yres row buffers plus the row table each time.
+    for (int y = 0; y < yres; y++) {
+        free(vis_rows[y]);
+    }
+    free(vis_rows);
+    vis_rows = NULL;
 }
 
 void StateRacerMathVis::write_png(std::string filename_prefix) {
-    int y;
 
     FILE *fp = fopen((filename_prefix + ".png").c_str(), "wb");
     if(!fp) abort();
