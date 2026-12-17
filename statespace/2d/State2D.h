@@ -3,25 +3,21 @@
 
 #include <string>
 
+// A point in the 2D state space.  x and y are public because every collaborator
+// (State2DMath, State2DElevationMath, Map2D) needs them; the previous protected-plus-friend
+// arrangement granted the same access with more ceremony.
 class State2D {
-
-friend class State2DMath;
-friend class State2DElevationMath;
-friend class Map2D;
 
 public:
     State2D();
-    State2D(double _x, double _y);    
-    State2D get();
-    void set(State2D source);
-    void set(State2D* source);
+    State2D(double _x, double _y);
+    void set(const State2D& source);
     void set(double _x, double _y);
-    std::string toString();
-    bool operator==(const State2D &other);
+    std::string toString() const;
+    bool operator==(const State2D& other) const;
 
-protected:
-    double x;
-    double y;
+    double x = 0;
+    double y = 0;
 
 };
 

@@ -1,8 +1,7 @@
 #ifndef RRTGRAPH_H
 #define RRTGRAPH_H
 
-#include <vector>
-#include <map>
+#include <cmath>
 #include <string>
 
 #define RRTGRAPH_MAX_NODE_COUNT 200001
@@ -11,14 +10,14 @@ template <class State>
 class Node {
 public:
     State state;
-    float cost;
-    Node* parent;
-    Node* next;
-    Node* prev;
+    float cost = INFINITY;
+    Node* parent = nullptr;
+    Node* next = nullptr;
+    Node* prev = nullptr;
     // child_first/sibling_next index the parent relationship in the forward direction.
     // Only valid between RRT::build_child_index() and the end of that rewiring pass.
-    Node* child_first;
-    Node* sibling_next;
+    Node* child_first = nullptr;
+    Node* sibling_next = nullptr;
 };
 
 template <class State>
@@ -46,6 +45,6 @@ private:
 
 };
 
-#include "RRTGraph.cpp"
+#include "RRTGraph.tpp"
 
 #endif

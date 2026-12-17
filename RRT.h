@@ -5,20 +5,61 @@
 #include <string>
 #include <cmath>
 
-const float GOAL_THRESHOLD_PERCENT_DEFAULT = 0.01f;
-const float NEIGHBORHOOD_THRESHOLD_PERCENT_DEFAULT = 0.01f;
+const float GOAL_THRESHOLD_PCT_DEFAULT = 1.0f;
+const float NEIGHBORHOOD_THRESHOLD_PCT_DEFAULT = 1.0f;
 
-template <class State, class StateMath, class Map>
+// The engine is generic over a state space supplied as three cooperating types.  This is the
+// whole contract: a plug-in that provides these compiles, and nothing else here is consulted.
+// Members a plug-in declares beyond this list are its own business and should not be public.
+//
+//   State
+//     State()                                          default constructible
+//     State(const State&), operator=                    copy constructible and assignable
+//     std::string toString() const
+//
+//   StateMath
+//     using MapType = <the Map type this plug-in pairs with>
+//     void   setMap(MapType* map)
+//     State  getRandomState()
+//     double distance(State* a, State* b)               metric used for goal proximity
+//     double approx_distance(State* a, State* b)        cheap metric used to filter rewire
+//                                                       candidates; must agree in scale with
+//                                                       distance(), since both are compared
+//                                                       against thresholds derived from it
+//     bool   edgeInObstacle(State* a, State* b)
+//     float  edgeCost(State* a, State* b, State* b_updated = nullptr)
+//                                                       must be non-negative: pruning and
+//                                                       rewiring both assume cost does not
+//                                                       decrease going down the tree.  When
+//                                                       b_updated is non-null it must always
+//                                                       be written, because the engine inserts
+//                                                       *b_updated, not *b
+//
+//   Map
+//     void getBounds(State* minimums, State* maximums)  maximums are exclusive
+//     void resetVis()
+//     void addVisPoint(State* point, unsigned int color, bool big)
+//     void addVisLine(State* a, State* b, unsigned int color)
+//     void addGoalDetail(State* a, State* b)
+//     void addDebugText(std::string text)
+//     void renderVis(std::string filename_prefix)
+//     void renderFinalVis(std::string filename_prefix)
+//
+// Map defaults to StateMath::MapType, so most instantiations need only two arguments.  It
+// stays overridable for plug-ins that have not declared MapType yet.
+template <class State, class StateMath, class Map = typename StateMath::MapType>
 class RRT {
 
 public:
     RRT(Map* _map, StateMath* _state_math);
     void setStartState(State* state);
-    void setGoalState(State* state, float _goal_threshold_percent);
+    void setGoalState(State* state, float _goal_threshold_pct);
     void configureSampling(int _passes, bool _allow_costly_nodes);
     void configureGoalBias(float _goal_bias_pct);
-    void configureRewiring(bool _enabled, float _neighborhood_threshold_percent, int _passes);
-    void configureDebugOutput(bool _sampling, bool _rewire, std::string _filename_prefix, int width, int height);
+    void configureRewiring(bool _enabled, float _neighborhood_threshold_pct, int _passes);
+    // Vis dimensions are not taken here: Map::configureVis has a different signature per
+    // plug-in (MapRacer takes a speed, not a size), so the caller configures the map directly.
+    void configureDebugOutput(bool _sampling, bool _rewire, std::string _filename_prefix);
     void run();
     void initRandomSamples();
     void addRandomSample();
@@ -27,9 +68,12 @@ public:
     void addDebugText(std::string text);
     std::string getDebugText();
     float getGoalCost();
+    void printFinalPath(std::ostream& out);
     void rewireAll();
 
 private:
+    // Naming convention: camelCase for the public API and for anything a plug-in or caller
+    // interacts with, snake_case for internal helpers.
     Node<State>* getNearestNode(State* state);
     float calc_goal_distance_threshold();
     float calc_neighborhood_distance_threshold();
@@ -60,19 +104,19 @@ private:
     float goal_bias_pct = 0;
 
     bool rewiring_enabled = false;
-    float rewiring_neighbor_threshold = NEIGHBORHOOD_THRESHOLD_PERCENT_DEFAULT;
+    float rewiring_neighbor_threshold_pct = NEIGHBORHOOD_THRESHOLD_PCT_DEFAULT;
     int rewiring_passes = 1;
 
-    float goal_threshold_percent = GOAL_THRESHOLD_PERCENT_DEFAULT;
+    float goal_threshold_pct = GOAL_THRESHOLD_PCT_DEFAULT;
 
     bool sampling_output_enabled = false;
     bool rewire_output_enabled = false;
     std::string debug_output_prefix = "";
 };
 
-#include "RRT.cpp"
-#include "RRT_Sampling.cpp"
-#include "RRT_Rewire.cpp"
-#include "RRT_Output.cpp"
+#include "RRT.tpp"
+#include "RRT_Sampling.tpp"
+#include "RRT_Rewire.tpp"
+#include "RRT_Output.tpp"
 
 #endif

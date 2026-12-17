@@ -1,11 +1,11 @@
-#ifndef RRT_OUTPUT_CPP
-#define RRT_OUTPUT_CPP
-
 #include "RRT.h"
 #include "utils.h"
 
+#include <iostream>
+#include <ostream>
+
 template<class State, class StateMath, class Map>
-void RRT<State, StateMath, Map>::configureDebugOutput(bool _sampling, bool _rewire, std::string _filename_prefix, int width, int height) {
+void RRT<State, StateMath, Map>::configureDebugOutput(bool _sampling, bool _rewire, std::string _filename_prefix) {
     sampling_output_enabled = _sampling;
     rewire_output_enabled = _rewire;
     debug_output_prefix = _filename_prefix;
@@ -45,24 +45,29 @@ void RRT<State, StateMath, Map>::renderVis() {
         }
     }
 
-    // print the final path
-    if (goal.parent != nullptr) {
-        std::cout << "Final Path:" << std::endl;
-        std::cout << goal.state.toString() << std::endl;
-        node = &goal;
-        while (node != start) {
-            node = node->parent;
-            std::cout << "Cost=" << node->cost << ", Node=" << node->state.toString() << std::endl;
-        }
-    }
-
     // print debug text
     map->addDebugText(debugText);
 }
 
+// Separate from renderVis() so the path is reported once per run rather than once per
+// rendered frame.  run() calls it; call it directly to report at some other point.
+template<class State, class StateMath, class Map>
+void RRT<State, StateMath, Map>::printFinalPath(std::ostream& out) {
+    if (goal.parent != nullptr) {
+        out << "Final Path:" << "\n";
+        out << goal.state.toString() << "\n";
+        Node<State>* node = &goal;
+        while (node != start && node->parent != nullptr) {
+            node = node->parent;
+            out << "Cost=" << node->cost << ", Node=" << node->state.toString() << "\n";
+        }
+        out << std::flush;
+    }
+}
+
 template<class State, class StateMath, class Map>
 std::string RRT<State, StateMath, Map>::getDebugText() {
-    return graph.toString();
+    return debugText;
 }
 
 template<class State, class StateMath, class Map>
@@ -79,5 +84,3 @@ template<class State, class StateMath, class Map>
 void RRT<State, StateMath, Map>::addDebugText(std::string text) {
     debugText += text + "\n";
 }
-
-#endif

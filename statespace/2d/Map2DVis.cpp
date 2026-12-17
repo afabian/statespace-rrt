@@ -28,6 +28,7 @@ void Map2D::addVisPoint(State2D *point, unsigned int color, bool big) {
     if (point->y < 0 || point->y >= image_height) return;
 
     if (big) {
+        // The four neighbours plus the point itself, which the plus shape would otherwise omit.
         State2D point2 = *point; point2.x++;
         addVisPoint(&point2, color);
         point2 = *point; point2.x--;
@@ -36,13 +37,16 @@ void Map2D::addVisPoint(State2D *point, unsigned int color, bool big) {
         addVisPoint(&point2, color);
         point2 = *point; point2.y--;
         addVisPoint(&point2, color);
+        point2 = *point;
+        addVisPoint(&point2, color);
     }
 
     else {
+        // Output is PNG_COLOR_TYPE_RGBA, so byte 0 is red.  color is 0xRRGGBB.
         png_bytep row = vis_rows[(int) point->y];
-        row[(int) point->x * 4 + 0] = (color >> 0) & 0x000000ff;
+        row[(int) point->x * 4 + 0] = (color >> 16) & 0x000000ff;
         row[(int) point->x * 4 + 1] = (color >> 8) & 0x000000ff;
-        row[(int) point->x * 4 + 2] = (color >> 16) & 0x000000ff;
+        row[(int) point->x * 4 + 2] = (color >> 0) & 0x000000ff;
         row[(int) point->x * 4 + 3] = 255;
     }
 }

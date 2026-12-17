@@ -28,15 +28,15 @@ using namespace std::chrono;
 void main_2d_walls() {
     Map2D map("maps/2d/walls.png");
     State2DMath state_math(1);
-    RRT<State2D,State2DMath,Map2D> rrt(&map, &state_math);
+    RRT<State2D,State2DMath> rrt(&map, &state_math);
     State2D start{10*5, 215*5};
     State2D goal(275*5, 15*5);
     rrt.setStartState(&start);
-    rrt.setGoalState(&goal, 0.01);
+    rrt.setGoalState(&goal, 1);
     rrt.configureSampling(5001, false);
     rrt.configureGoalBias(5);
-    rrt.configureRewiring(true, 0.05, 10);
-    rrt.configureDebugOutput(true, true, "output/2d/walls/", 0, 0);
+    rrt.configureRewiring(true, 5, 10);
+    rrt.configureDebugOutput(true, true, "output/2d/walls/");
     rrt.run();
     cout << "2d Walls: Final path cost: " << rrt.getGoalCost() << endl;
 }
@@ -44,15 +44,15 @@ void main_2d_walls() {
 void main_2d_field() {
     Map2D map("maps/2d/field.png");
     State2DMath state_math(10);
-    RRT<State2D,State2DMath,Map2D> rrt(&map, &state_math);
+    RRT<State2D,State2DMath> rrt(&map, &state_math);
     State2D start{50, 950};
     State2D goal(950, 50);
     rrt.setStartState(&start);
-    rrt.setGoalState(&goal, 0.01);
+    rrt.setGoalState(&goal, 1);
     rrt.configureSampling(5001, false);
     rrt.configureGoalBias(5);
-    rrt.configureRewiring(true, 0.05, 10);
-    rrt.configureDebugOutput(true, true, "output/2d/field/", 0, 0);
+    rrt.configureRewiring(true, 5, 10);
+    rrt.configureDebugOutput(true, true, "output/2d/field/");
     rrt.run();
     cout << "2D Field: Final path cost: " << rrt.getGoalCost() << endl;
 }
@@ -60,15 +60,15 @@ void main_2d_field() {
 void main_2d_elevation() {
     Map2D map("maps/2d/elevation.png");
     State2DElevationMath state_math(1000);
-    RRT<State2D,State2DElevationMath,Map2D> rrt(&map, &state_math);
+    RRT<State2D,State2DElevationMath> rrt(&map, &state_math);
     State2D start{50, 50};
     State2D goal(550, 550);
     rrt.setStartState(&start);
-    rrt.setGoalState(&goal, 0.01);
+    rrt.setGoalState(&goal, 1);
     rrt.configureSampling(10001, false);
     rrt.configureGoalBias(5);
-    rrt.configureRewiring(true, 0.05, 10);
-    rrt.configureDebugOutput(true, true, "output/2d/elevation/", 0, 0);
+    rrt.configureRewiring(true, 5, 10);
+    rrt.configureDebugOutput(true, true, "output/2d/elevation/");
     rrt.run();
     cout << "2D Elevation: Final path cost: " << rrt.getGoalCost() << endl;
 }
@@ -76,14 +76,14 @@ void main_2d_elevation() {
 void main_3d() {
     Map3D map_3d("maps/3d/test1.txt");
     State3DMath state_math_3d(1);
-    RRT<State3D,State3DMath,Map3D> rrt(&map_3d, &state_math_3d);
+    RRT<State3D,State3DMath> rrt(&map_3d, &state_math_3d);
     State3D start_3d{5, 5, 5};
     State3D goal_3d(95, 95, 95);
     rrt.setStartState(&start_3d);
-    rrt.setGoalState(&goal_3d, 0.05);
+    rrt.setGoalState(&goal_3d, 5);
     rrt.configureSampling(20001, true);
-    rrt.configureRewiring(true, 0.25, 10);
-    rrt.configureDebugOutput(true, true, "output/3d/", 1920, 1080);
+    rrt.configureRewiring(true, 25, 10);
+    rrt.configureDebugOutput(true, true, "output/3d/");
     rrt.run();
     cout << "3D: Final path cost: " << rrt.getGoalCost() << endl;
 }
@@ -95,10 +95,10 @@ void main_floater() {
     StateFloater start{50, 550, 0};
     StateFloater goal(950, 50, 0);
     rrt.setStartState(&start);
-    rrt.setGoalState(&goal, 0.1);
+    rrt.setGoalState(&goal, 10);
     rrt.configureSampling(20001, false);
-    rrt.configureRewiring(true, 0.05, 2);
-    rrt.configureDebugOutput(true, true, "output/floater/", 0, 0);
+    rrt.configureRewiring(true, 5, 2);
+    rrt.configureDebugOutput(true, true, "output/floater/");
     rrt.run();
     cout << "Floater: Final path cost: " << rrt.getGoalCost() << endl;
 }
@@ -118,10 +118,10 @@ void main_racer() {
     StateRacer start{350, 35, 0, -M_PI_2};
     StateRacer goal(390, 35, 0, -M_PI_2);
     rrt.setStartState(&start);
-    rrt.setGoalState(&goal, 0.1);
+    rrt.setGoalState(&goal, 10);
     rrt.configureSampling(1000, false);
-    rrt.configureRewiring(true, 0.05, 2);
-    rrt.configureDebugOutput(true, true, "output/racer/rrt/", 0, 0);
+    rrt.configureRewiring(true, 5, 2);
+    rrt.configureDebugOutput(true, true, "output/racer/rrt/");
     rrt.run();
     cout << "Racer: Final path cost: " << rrt.getGoalCost() << endl;
 }

@@ -1,6 +1,3 @@
-#ifndef RRT_SAMPLING_CPP
-#define RRT_SAMPLING_CPP
-
 #include "RRT.h"
 #include "utils.h"
 
@@ -54,16 +51,20 @@ void RRT<State,StateMath,Map>::addRandomSample() {
                 if ((cost < goal.cost || allow_costly_nodes) && cost < INFINITY) {
                     suitable_found = true;
                     newnode = graph.addNode(&candidate_from_edge_calc, nearest, cost);
-                    addDebugText("New Node Orig: " + candidate.toString());
-                    addDebugText("New Node Calc: " + candidate_from_edge_calc.toString());
-                    addDebugText("Neighbor: " + nearest->state.toString());
-                    addDebugText("Edge Cost: " + to_string(edgecost));
-                    addDebugText("Graph now has " + to_string(graph.size()) + " nodes");
-                    addDebugText("");
 
+                    // Gated because the buffer is only consumed by renderVis(), and is only
+                    // cleared on the iterations that render.  Ungated, this built six strings
+                    // per accepted sample and grew the buffer for the whole run.
+                    if (sampling_output_enabled) {
+                        addDebugText("New Node Orig: " + candidate.toString());
+                        addDebugText("New Node Calc: " + candidate_from_edge_calc.toString());
+                        addDebugText("Neighbor: " + nearest->state.toString());
+                        addDebugText("Edge Cost: " + std::to_string(edgecost));
+                        addDebugText("Graph now has " + std::to_string(graph.size()) + " nodes");
+                        addDebugText("");
+                    }
 
-
-                    float goal_distance = state_math->distance(&newnode->state, &goal.state);
+                    double goal_distance = state_math->distance(&newnode->state, &goal.state);
                     if (goal_distance < goal_distance_threshold) {
                         if (!state_math->edgeInObstacle(&newnode->state, &goal.state)) {
                             float goal_cost = newnode->cost + state_math->edgeCost(&newnode->state, &goal.state);
@@ -84,10 +85,12 @@ void RRT<State,StateMath,Map>::addRandomSample() {
 
 template <class State, class StateMath, class Map>
 Node<State>* RRT<State,StateMath,Map>::getNearestNode(State* state) {
-    float best_distance = DBL_MAX;
+    // double throughout, matching StateMath::distance()'s return type.  DBL_MAX in a float was
+    // an out-of-range conversion, which is undefined rather than a guaranteed infinity.
+    double best_distance = INFINITY;
     Node<State>* best_node = nullptr;
     for (Node<State>* node = graph.first(); node != nullptr; node = node->next) {
-        float distance = state_math->distance(&node->state, state);
+        double distance = state_math->distance(&node->state, state);
         if (distance < best_distance) {
             best_distance = distance;
             best_node = node;
@@ -110,7 +113,7 @@ float RRT<State,StateMath,Map>::calc_goal_distance_threshold() {
     State minimums, maximums;
     map->getBounds(&minimums, &maximums);
     float full_distance = state_math->distance(&minimums, &maximums);
-    return full_distance * goal_threshold_percent;
+    return full_distance * (goal_threshold_pct / 100.0f);
 }
 
 template <class State, class StateMath, class Map>
@@ -118,7 +121,7 @@ float RRT<State,StateMath,Map>::calc_neighborhood_distance_threshold() {
     State minimums, maximums;
     map->getBounds(&minimums, &maximums);
     float full_distance = state_math->distance(&minimums, &maximums);
-    return full_distance * rewiring_neighbor_threshold;
+    return full_distance * (rewiring_neighbor_threshold_pct / 100.0f);
 }
 
 template<class State, class StateMath, class Map>
@@ -132,10 +135,8 @@ void RRT<State, StateMath, Map>::debugOutputSample(int i) {
                 (i < 100000 && i % 10000 == 0)
                 ) {
             renderVis();
-            map->renderVis(debug_output_prefix + "/sample_" + to_string(i));
+            map->renderVis(debug_output_prefix + "/sample_" + std::to_string(i));
             clearDebugBuffer();
         }
     }
 }
-
-#endif

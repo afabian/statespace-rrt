@@ -1,39 +1,20 @@
 #ifndef STATE2DELEVATIONMATH_H
 #define STATE2DELEVATIONMATH_H
 
-#include "State2D.h"
-#include "Map2D.h"
+#include "State2DMathBase.h"
 
-class State2DElevationMath {
+// 2D state space where the map is terrain height rather than traversability, so cost comes
+// from the slope encountered along the direction of travel.
+class State2DElevationMath : public State2DMathBase<State2DElevationMath> {
 
 public:
     State2DElevationMath();
-    State2DElevationMath(float scale);
-
-    void setMap(Map2D* _map);
-    void setCostScale(float scale);
-
-    bool pointInObstacle(State2D* point);
-    bool edgeInObstacle(State2D* pointA, State2D* pointB);
-
-    float pointCost(State2D* point, float heading);
-    float edgeCost(State2D* pointA, State2D* pointB, State2D* pointB_updated=nullptr);
-
-    double distance(State2D* a, State2D* b);
-    double approx_distance(State2D* a, State2D* b);
-
-    void setRandomStateConstraints(State2D _minimums, State2D _maximums);
-    State2D getRandomState();
+    explicit State2DElevationMath(float _cost_scale);
 
 protected:
-    State2D minimums, maximums;
-    State2D scale, shift;
+    friend class State2DMathBase<State2DElevationMath>;
 
-    float cost_scale = 1;
-
-    const float EDGE_WALK_SCALE = 1.0f;
-
-    Map2D* map = nullptr;
+    float pointCost(State2D* point, float heading_rad);
 };
 
 #endif

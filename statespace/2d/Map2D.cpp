@@ -1,5 +1,9 @@
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
+#include <cstring>
+#include <cerrno>
+#include <iostream>
 #include "Map2D.h"
 
 Map2D::Map2D(std::string pngfile) {
@@ -8,8 +12,28 @@ Map2D::Map2D(std::string pngfile) {
     resetVis();
 }
 
+Map2D::~Map2D() {
+    if (image_rows != nullptr) {
+        for (int y = 0; y < image_height; y++) {
+            free(image_rows[y]);
+        }
+        free(image_rows);
+    }
+    if (vis_rows != nullptr) {
+        for (int y = 0; y < image_height; y++) {
+            free(vis_rows[y]);
+        }
+        free(vis_rows);
+    }
+    free(grayscale);
+}
+
 void Map2D::load_png(std::string pngfile) {
     FILE *fp = fopen(pngfile.c_str(), "rb");
+    if (!fp) {
+        std::cerr << "Map2D: cannot open " << pngfile << ": " << strerror(errno) << std::endl;
+        abort();
+    }
 
     png_structp png = png_create_read_struct(PNG_LIBPNG_VER_STRING, NULL, NULL, NULL);
     if(!png) abort();
@@ -57,6 +81,15 @@ void Map2D::load_png(std::string pngfile) {
     png_read_update_info(png, info);
 
     if (image_rows) abort();
+
+    // make_grayscale() and the vis code both index rows as 4 bytes per pixel.  The transforms
+    // above are meant to guarantee that for every colour type handled here, so check it rather
+    // than trust it.
+    if (png_get_rowbytes(png, info) != (png_size_t)image_width * 4) {
+        std::cerr << "Map2D: " << pngfile << " decoded to " << png_get_rowbytes(png, info)
+                  << " bytes per row, expected " << (image_width * 4) << " (RGBA8)" << std::endl;
+        abort();
+    }
 
     image_rows = (png_bytep*)malloc(sizeof(png_bytep) * image_height);
     for(int y = 0; y < image_height; y++) {

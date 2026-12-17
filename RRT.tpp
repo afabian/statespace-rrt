@@ -1,6 +1,3 @@
-#ifndef RRT_CPP
-#define RRT_CPP
-
 #include "RRT.h"
 
 template<class State, class StateMath, class Map>
@@ -17,11 +14,11 @@ void RRT<State,StateMath,Map>::setStartState(State* state) {
 }
 
 template <class State, class StateMath, class Map>
-void RRT<State,StateMath,Map>::setGoalState(State* state, float _goal_threshold_percent) {
+void RRT<State,StateMath,Map>::setGoalState(State* state, float _goal_threshold_pct) {
     goal.state = *state;
     goal.cost = INFINITY;
     goal.parent = nullptr;
-    goal_threshold_percent = _goal_threshold_percent;
+    goal_threshold_pct = _goal_threshold_pct;
 }
 
 template<class State, class StateMath, class Map>
@@ -41,7 +38,12 @@ void RRT<State, StateMath, Map>::run() {
         }
     }
 
-    map->renderFinalVis(debug_output_prefix + "/video");
-}
+    printFinalPath(std::cout);
 
-#endif
+    // Only meaningful when frames were actually written: renderFinalVis() stitches together the
+    // images debugOutputSample()/debugOutputRewire() produced.  With output disabled the prefix
+    // is empty, so this used to write to the filesystem root and invoke ffmpeg on nothing.
+    if (sampling_output_enabled || rewire_output_enabled) {
+        map->renderFinalVis(debug_output_prefix + "/video");
+    }
+}

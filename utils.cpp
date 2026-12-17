@@ -2,6 +2,7 @@
 
 #include <cstring>
 #include <cerrno>
+#include <string>
 #include <libgen.h>
 
 int mkpath(const char* dir, mode_t mode) {
@@ -15,9 +16,10 @@ int mkpath(const char* dir, mode_t mode) {
     if (!stat(dir, &sb))
         return 0;
 
-    char dircopy[1024] = "";
-    strcpy(dircopy, dir);
-    mkpath(dirname(dircopy), mode);
+    // dirname() may modify its argument, so it gets a copy.  std::string rather than a fixed
+    // buffer because the previous strcpy into char[1024] had no length check.
+    std::string dircopy(dir);
+    mkpath(dirname(&dircopy[0]), mode);
 
 #ifdef __MINGW32__
     return mkdir(dir);

@@ -9,6 +9,13 @@ class Map2D {
 
 public:
     Map2D(std::string pngfile);
+    ~Map2D();
+
+    // Owns raw row and grayscale buffers, so copying would double-free them.  Nothing copies a
+    // Map2D today; the engine holds it by pointer.
+    Map2D(const Map2D&) = delete;
+    Map2D& operator=(const Map2D&) = delete;
+
     void getBounds(State2D* minimums, State2D* maximums);
     void configureVis(int width, int height);
     void resetVis();

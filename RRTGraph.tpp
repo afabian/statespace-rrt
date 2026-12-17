@@ -1,13 +1,8 @@
-#ifndef RRTGRAPH_CPP
-#define RRTGRAPH_CPP
-
 #include "RRTGraph.h"
 #include <sstream>
 #include <cmath>
 #include <cstdlib>
 #include <iostream>
-
-using namespace std;
 
 template<class State>
 RRTGraph<State>::RRTGraph() {
@@ -29,7 +24,9 @@ Node<State> *RRTGraph<State>::addNode(State *_state, Node<State> *_parent, float
 
 template <class State>
 Node<State>* RRTGraph<State>::addNode(State* _state) {
-    if (nodes_size == RRTGRAPH_MAX_NODE_COUNT) {
+    // Guards nodes_next_index, not nodes_size: delNode() decrements the live count but never
+    // reclaims the slot, so nodes_size understates how much of the pool has been consumed.
+    if (nodes_next_index == RRTGRAPH_MAX_NODE_COUNT) {
         std::cerr << "Out of graph storage space!  Increase RRTGRAPH_MAX_NODE_COUNT." << std::endl;
         exit(1);
     }
@@ -106,18 +103,16 @@ int RRTGraph<State>::size() {
 }
 
 template <class State>
-string RRTGraph<State>::toString() {
-    stringstream output;
+std::string RRTGraph<State>::toString() {
+    std::stringstream output;
     Node<State>* node = node_first;
     while (node != nullptr) {
         int i = node - &nodes[0];
         output << "Node " << i << " at " << node << ": " << nodes[i].state.toString()
                << " parent=" << node->parent
                << " cost=" << node->cost
-               << endl;
+               << std::endl;
         node = node->next;
     }
     return output.str();
 }
-
-#endif

@@ -5,18 +5,18 @@
 #include "Map3D.h"
 
 class State3DMath {
-  
+
 public:
+    // Lets RRT deduce its Map parameter, and makes the StateMath/Map pairing explicit.
+    using MapType = Map3D;
+
     State3DMath();
     State3DMath(float scale);
 
     void setMap(Map3D* _map);
     void setCostScale(float _scale);
 
-    bool pointInObstacle(State3D* point);
     bool edgeInObstacle(State3D* pointA, State3D* pointB);
-
-    float pointCost(State3D* point);
     float edgeCost(State3D* pointA, State3D* pointB, State3D* pointB_updated=nullptr);
 
     double distance(State3D* a, State3D* b);
@@ -26,6 +26,9 @@ public:
     State3D getRandomState();
 
 protected:
+    bool pointInObstacle(State3D* point);
+    float pointCost(State3D* point);
+
     State3D minimums, maximums;
     State3D scale, shift;
 

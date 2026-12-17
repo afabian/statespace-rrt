@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.26)
+cmake_minimum_required(VERSION 3.16)
 project(rrt)
 
 set(CMAKE_CXX_STANDARD 14)
@@ -8,19 +8,35 @@ include_directories(.)
 find_package(PNG REQUIRED)
 include_directories(${PNG_INCLUDE_DIR})
 
+# .tpp files hold template member definitions and are #included by their header.  They are
+# listed per target so they show up in IDEs, but must never be compiled as translation units:
+# doing so emits nothing, and would turn any non-template definition added to one of them into
+# a duplicate-symbol error in every translation unit that includes the header.
+set(RRT_TEMPLATE_SOURCES
+        RRT.tpp
+        RRT_Sampling.tpp
+        RRT_Rewire.tpp
+        RRT_Output.tpp
+        RRTGraph.tpp
+        statespace/2d/State2DMathBase.tpp
+)
+set_source_files_properties(${RRT_TEMPLATE_SOURCES} PROPERTIES HEADER_FILE_ONLY ON)
+
 add_executable(main
-        RRTGraph.cpp
+        RRTGraph.tpp
         RRTGraph.h
         main.cpp
-        RRT.cpp
-        RRT_Rewire.cpp
-        RRT_Sampling.cpp
-        RRT_Output.cpp
+        RRT.tpp
+        RRT_Rewire.tpp
+        RRT_Sampling.tpp
+        RRT_Output.tpp
         RRT.h
         utils.cpp
         utils.h
         statespace/2d/State2D.cpp
         statespace/2d/State2D.h
+        statespace/2d/State2DMathBase.h
+        statespace/2d/State2DMathBase.tpp
         statespace/2d/State2DMath.cpp
         statespace/2d/State2DMath.h
         statespace/2d/State2DElevationMath.cpp
@@ -77,7 +93,7 @@ add_executable(main
 target_link_libraries(main ${PNG_LIBRARY})
 
 add_executable(main_rrtgraphtest
-        RRTGraph.cpp
+        RRTGraph.tpp
         RRTGraph.h
         main_rrtgraphtest.cpp
         statespace/2d/Map2DVis.cpp
@@ -85,6 +101,8 @@ add_executable(main_rrtgraphtest
         statespace/2d/Map2D.h
         statespace/2d/State2D.cpp
         statespace/2d/State2D.h
+        statespace/2d/State2DMathBase.h
+        statespace/2d/State2DMathBase.tpp
         statespace/2d/State2DMath.cpp
         statespace/2d/State2DMath.h)
 
