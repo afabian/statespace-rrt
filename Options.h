@@ -32,6 +32,13 @@ public:
     // six runs.  Returns the resolved path for the named scenario.
     std::string visPathFor(const char* name) const;
 
+    // The directory a run puts its artifacts in when no explicit path was given:
+    //   <output_root>/<statespace>/<scenario>-<samples>[-rN][-tN][-seedN]
+    // The trailing parts appear only when they differ from the scenario's own settings, so a plain
+    // run gets a short name and a run that was varied says how.
+    std::string runDirectory(const std::string& statespace, const std::string& scenario,
+                             int samples, int rewire_passes) const;
+
     std::string scenario = "";
     // Where to look for scenario .yml files.  Overridable so a scratch scenario can live outside
     // the repository without being copied into maps/.
@@ -43,6 +50,10 @@ public:
     float goal_bias_pct = -1;
     float goal_threshold_pct = -1;
     std::string vis_out = "";
+    // Explicit report path, or empty to put one in the run's own output directory.
+    std::string report_html = "";
+    // Root of the per-run output directories.
+    std::string output_root = "output";
     int vis_edge_samples = -1;
     int lut_search_radius = -1;
     bool no_output = false;

@@ -1,6 +1,7 @@
 #include "RRT.h"
 #include "Options.h"
 #include "Scenario.h"
+#include "RunReport.h"
 #include "status.h"
 #include "utils.h"
 
@@ -31,6 +32,7 @@
 #include <iostream>
 #include <cstring>
 #include <chrono>
+#include <sstream>
 #include <vector>
 
 using namespace std;
@@ -42,10 +44,9 @@ using namespace std::chrono;
 // flips them.
 template <class State, class StateMath>
 void write_vis_file(RRT<State, StateMath>* rrt, StateMath* state_math, const Options& opt,
-                    const char* scenario, const std::string& map_png,
+                    const char* scenario, const std::string& map_png, const std::string& path,
                     float origin_x, float origin_y, float step_x, float step_y,
                     int edge_samples) {
-    std::string path = opt.visPathFor(scenario);
     if (!path.empty()) {
         // mkpath makes every component a directory, so it gets the parent rather than the file.
         size_t slash = path.find_last_of('/');
@@ -82,19 +83,109 @@ void report(const Scenario& scenario, RRT<State, StateMath>& rrt) {
          << ", nodes: " << rrt.getNodeCount() << endl;
 }
 
+// What a run was actually configured with, after the command line has had its say.  Kept because
+// the output directory name and the report both have to state it, and recomputing it in three
+// places is how the three drift apart.
+struct RunSettings {
+    int samples = 0;
+    int threads = 1;
+    int rewire_passes = 0;
+    float goal_threshold_pct = 0;
+    float goal_bias_pct = 0;
+    float rewire_neighborhood_pct = 0;
+    bool allow_costly_nodes = false;
+};
+
 // The engine settings every scenario has, with a command-line override winning over the file.
 template <class State, class StateMath>
-void configure_engine(RRT<State, StateMath>& rrt, const Scenario& scenario, const Options& opt,
-                      State* start, State* goal) {
+RunSettings configure_engine(RRT<State, StateMath>& rrt, const Scenario& scenario,
+                             const Options& opt, State* start, State* goal) {
+    RunSettings settings;
+    settings.samples = opt.samplesOr((int)scenario.number("engine.samples", 5001));
+    settings.threads = opt.threadsOr(1);
+    settings.rewire_passes = opt.rewirePassesOr((int)scenario.number("engine.rewire_passes", 0));
+    settings.goal_threshold_pct =
+        opt.goalThresholdOr((float)scenario.number("engine.goal_threshold_pct", 1));
+    settings.goal_bias_pct = opt.goalBiasOr((float)scenario.number("engine.goal_bias_pct", 0));
+    settings.rewire_neighborhood_pct = (float)scenario.number("engine.rewire_neighborhood_pct", 5);
+    settings.allow_costly_nodes = scenario.flag("engine.allow_costly_nodes", false);
+
     rrt.setStartState(start);
-    rrt.setGoalState(goal, opt.goalThresholdOr((float)scenario.number("engine.goal_threshold_pct", 1)));
-    rrt.configureSampling(opt.samplesOr((int)scenario.number("engine.samples", 5001)),
-                          scenario.flag("engine.allow_costly_nodes", false));
-    rrt.configureThreads(opt.threadsOr(1));
-    rrt.configureGoalBias(opt.goalBiasOr((float)scenario.number("engine.goal_bias_pct", 0)));
-    int passes = opt.rewirePassesOr((int)scenario.number("engine.rewire_passes", 0));
-    rrt.configureRewiring(passes > 0,
-                          (float)scenario.number("engine.rewire_neighborhood_pct", 5), passes);
+    rrt.setGoalState(goal, settings.goal_threshold_pct);
+    rrt.configureSampling(settings.samples, settings.allow_costly_nodes);
+    rrt.configureThreads(settings.threads);
+    rrt.configureGoalBias(settings.goal_bias_pct);
+    rrt.configureRewiring(settings.rewire_passes > 0, settings.rewire_neighborhood_pct,
+                          settings.rewire_passes);
+    return settings;
+}
+
+std::string number_text(double value) {
+    std::ostringstream text;
+    text << value;
+    return text.str();
+}
+
+// Where this run's artifacts go, created if anything is going to be written there.
+std::string prepare_run_directory(const Scenario& scenario, const Options& opt,
+                                  const RunSettings& settings) {
+    std::string directory = opt.runDirectory(scenario.statespace, scenario.name,
+                                             settings.samples, settings.rewire_passes);
+    if (opt.debugOutputOr(true)) {
+        mkpath(directory.c_str(), 0755);
+    }
+    return directory;
+}
+
+// The HTML report, which every state space can have: it needs only the engine's public accessors
+// and the state's own toString.  run() used to print the path to stdout instead, which for a long
+// path is hundreds of lines that bury the one line worth reading.
+template <class State, class StateMath>
+void write_report(RRT<State, StateMath>* rrt, const Scenario& scenario, const Options& opt,
+                  const RunSettings& settings, double elapsed_s, const std::string& directory) {
+    std::string report_path = opt.report_html;
+    if (report_path.empty() && opt.debugOutputOr(true)) {
+        report_path = directory + "/report.html";
+    }
+    if (!report_path.empty()) {
+        std::vector<ReportRow> rows;
+        rows.push_back({"state space", scenario.statespace});
+        rows.push_back({"map", scenario.map});
+        rows.push_back({"samples", number_text(settings.samples)});
+        rows.push_back({"threads", number_text(settings.threads)});
+        rows.push_back({"seed", number_text(opt.seedOr(1))});
+        rows.push_back({"goal threshold", number_text(settings.goal_threshold_pct) + " %"});
+        rows.push_back({"goal bias", number_text(settings.goal_bias_pct) + " %"});
+        rows.push_back({"rewire passes", number_text(settings.rewire_passes)});
+        rows.push_back({"rewire neighbourhood", number_text(settings.rewire_neighborhood_pct) + " %"});
+        rows.push_back({"costly nodes kept", settings.allow_costly_nodes ? "yes" : "no"});
+
+        std::string error = "";
+        if (reportRun(report_path, scenario, rrt, rows, elapsed_s, &error)) {
+            cout << "  report: " << report_path << endl;
+        }
+        else {
+            cerr << "  report failed: " << error << endl;
+        }
+    }
+}
+
+// Report plus viewer export, for the state spaces the viewer can show.  3D has no VisTraits, by
+// design: it plots in three dimensions and the viewer plots two, so it takes the report alone.
+template <class State, class StateMath>
+void finish_run(RRT<State, StateMath>* rrt, StateMath* state_math, const Scenario& scenario,
+                const Options& opt, const RunSettings& settings, double elapsed_s,
+                float origin_x, float origin_y, float step_x, float step_y, int edge_samples) {
+    std::string directory = prepare_run_directory(scenario, opt, settings);
+
+    std::string vis_path = opt.visPathFor(scenario.name.c_str());
+    if (vis_path.empty() && opt.debugOutputOr(true)) {
+        vis_path = directory + "/run.rrtvis";
+    }
+    write_vis_file(rrt, state_math, opt, scenario.name.c_str(), scenario.map, vis_path,
+                   origin_x, origin_y, step_x, step_y, edge_samples);
+
+    write_report(rrt, scenario, opt, settings, elapsed_s, directory);
 }
 
 // Both 2D variants, which differ only in which math decides what a unit of travel costs.
@@ -107,11 +198,13 @@ void run_2d(const Scenario& scenario, const Options& opt) {
 
     State2D start(scenario.number("start.x", 0), scenario.number("start.y", 0));
     State2D goal(scenario.number("goal.x", 0), scenario.number("goal.y", 0));
-    configure_engine(rrt, scenario, opt, &start, &goal);
+    RunSettings settings = configure_engine(rrt, scenario, opt, &start, &goal);
 
+    auto began = high_resolution_clock::now();
     rrt.run();
+    double elapsed_s = duration_cast<milliseconds>(high_resolution_clock::now() - began).count() / 1000.0;
     report(scenario, rrt);
-    write_vis_file(&rrt, &state_math, opt, scenario.name.c_str(), scenario.map, 0, 0, 1, 1, 2);
+    finish_run(&rrt, &state_math, scenario, opt, settings, elapsed_s, 0, 0, 1, 1, 2);
 }
 
 void run_3d(const Scenario& scenario, const Options& opt) {
@@ -124,12 +217,13 @@ void run_3d(const Scenario& scenario, const Options& opt) {
                   scenario.number("start.z", 0));
     State3D goal(scenario.number("goal.x", 0), scenario.number("goal.y", 0),
                  scenario.number("goal.z", 0));
-    configure_engine(rrt, scenario, opt, &start, &goal);
+    RunSettings settings = configure_engine(rrt, scenario, opt, &start, &goal);
 
     // 3D is the one state space the interactive viewer cannot show, so it keeps a renderer.  It
     // runs from here rather than from inside the engine: the engine offers a labelled progress
     // callback and knows nothing about what a caller does with it.
-    std::string output = "output/" + scenario.name + "/";
+    std::string directory = prepare_run_directory(scenario, opt, settings);
+    std::string output = directory + "/scene/";
     int width = (int)scenario.number("render.width", 640);
     int height = (int)scenario.number("render.height", 480);
     if (opt.debugOutputOr(true)) {
@@ -140,11 +234,14 @@ void run_3d(const Scenario& scenario, const Options& opt) {
         });
     }
 
+    auto began = high_resolution_clock::now();
     rrt.run();
+    double elapsed_s = duration_cast<milliseconds>(high_resolution_clock::now() - began).count() / 1000.0;
     if (opt.debugOutputOr(true)) {
         map.renderFinalVis(output + "video");
     }
     report(scenario, rrt);
+    write_report(&rrt, scenario, opt, settings, elapsed_s, directory);
 }
 
 void run_floater(const Scenario& scenario, const Options& opt) {
@@ -158,11 +255,13 @@ void run_floater(const Scenario& scenario, const Options& opt) {
                        scenario.number("start.vy", 0));
     StateFloater goal(scenario.number("goal.t", 0), scenario.number("goal.y", 0),
                       scenario.number("goal.vy", 0));
-    configure_engine(rrt, scenario, opt, &start, &goal);
+    RunSettings settings = configure_engine(rrt, scenario, opt, &start, &goal);
 
+    auto began = high_resolution_clock::now();
     rrt.run();
+    double elapsed_s = duration_cast<milliseconds>(high_resolution_clock::now() - began).count() / 1000.0;
     report(scenario, rrt);
-    write_vis_file(&rrt, &state_math, opt, scenario.name.c_str(), scenario.map, 0, 0, 1, 1, 12);
+    finish_run(&rrt, &state_math, scenario, opt, settings, elapsed_s, 0, 0, 1, 1, 12);
 }
 
 void run_racer(const Scenario& scenario, const Options& opt) {
@@ -187,7 +286,10 @@ void run_racer(const Scenario& scenario, const Options& opt) {
     state_math.setLutSearchRadius(opt.lutSearchRadiusOr((int)scenario.number("table.search_radius", 8)));
     state_math.setThreads(opt.threadsOr(1));
     state_math.setModel(&model);
-    state_math.setVis("output/" + scenario.name + "/math/");
+    state_math.setVis(opt.runDirectory(scenario.statespace, scenario.name,
+                                       opt.samplesOr((int)scenario.number("engine.samples", 1000)),
+                                       opt.rewirePassesOr((int)scenario.number("engine.rewire_passes", 0)))
+                      + "/table/");
     state_math.setMap(&map);
 
     RRT<StateRacer, StateRacerMath> rrt(&state_math);
@@ -195,9 +297,11 @@ void run_racer(const Scenario& scenario, const Options& opt) {
                      scenario.number("start.v", 0), scenario.number("start.h", 0));
     StateRacer goal(scenario.number("goal.x", 0), scenario.number("goal.y", 0),
                     scenario.number("goal.v", 0), scenario.number("goal.h", 0));
-    configure_engine(rrt, scenario, opt, &start, &goal);
+    RunSettings settings = configure_engine(rrt, scenario, opt, &start, &goal);
 
+    auto began = high_resolution_clock::now();
     rrt.run();
+    double elapsed_s = duration_cast<milliseconds>(high_resolution_clock::now() - began).count() / 1000.0;
     report(scenario, rrt);
 
     // The racer map reads +y up while the image stores rows top-down, so the vertical step is
@@ -207,8 +311,7 @@ void run_racer(const Scenario& scenario, const Options& opt) {
     float bound_x = 0;
     float bound_y = 0;
     VisTraits<StateRacer>::plane(map_max, &bound_x, &bound_y);
-    write_vis_file(&rrt, &state_math, opt, scenario.name.c_str(), scenario.map,
-                   0, bound_y, 1, -1, 12);
+    finish_run(&rrt, &state_math, scenario, opt, settings, elapsed_s, 0, bound_y, 1, -1, 12);
 }
 
 // Which plug-in runs this scenario.  The set of state spaces is still fixed when the program is

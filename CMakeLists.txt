@@ -48,6 +48,8 @@ add_executable(main
         status.h
         Scenario.cpp
         Scenario.h
+        RunReport.cpp
+        RunReport.h
         Options.cpp
         Options.h
         vis/RRTVisFile.cpp

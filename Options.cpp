@@ -3,6 +3,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <iostream>
+#include <string>
 
 namespace {
     // Reads the value that follows a flag, reporting rather than running off the end of argv.
@@ -45,6 +46,9 @@ void Options::printUsage(const char* program) const {
         << "                      is a terminal, so a redirected run never has one anyway\n"
         << "  --lut-search-radius N  racer only: how far, in table cells, a transition lookup\n"
         << "                      looks for a populated cell.  0 is exact-cell only\n"
+        << "  --report-html=FILE  write the run report here rather than into the run's own\n"
+        << "                      output directory\n"
+        << "  --output DIR        root of the per-run output directories (default output)\n"
         << "  --scenarios DIR     where to look for scenario .yml files (default maps)\n"
         << "  --help              this message\n";
 }
@@ -97,6 +101,17 @@ bool Options::parse(int argc, char* argv[]) {
             ok = takeValue(argc, argv, &i, arg, &value);
             if (ok) vis_edge_samples = atoi(value);
         }
+        else if (strncmp(arg, "--report-html=", 14) == 0) {
+            report_html = arg + 14;
+        }
+        else if (strcmp(arg, "--report-html") == 0) {
+            ok = takeValue(argc, argv, &i, arg, &value);
+            if (ok) report_html = value;
+        }
+        else if (strcmp(arg, "--output") == 0) {
+            ok = takeValue(argc, argv, &i, arg, &value);
+            if (ok) output_root = value;
+        }
         else if (strcmp(arg, "--scenarios") == 0) {
             ok = takeValue(argc, argv, &i, arg, &value);
             if (ok) scenario_root = value;
@@ -129,6 +144,22 @@ bool Options::parse(int argc, char* argv[]) {
 // With no scenario named, every scenario runs, which is what a bare invocation has always done.
 bool Options::wants(const char* name) const {
     return scenario.empty() || scenario == name;
+}
+
+std::string Options::runDirectory(const std::string& statespace, const std::string& scenario,
+                                  int samples, int rewire_passes) const {
+    std::string path = output_root + "/" + statespace + "/" + scenario;
+    path += "-" + std::to_string(samples);
+    if (rewire_passes > 0) {
+        path += "-r" + std::to_string(rewire_passes);
+    }
+    if (threads > 1) {
+        path += "-t" + std::to_string(threads);
+    }
+    if (seed >= 0 && seed != 1) {
+        path += "-seed" + std::to_string(seed);
+    }
+    return path;
 }
 
 std::string Options::visPathFor(const char* name) const {

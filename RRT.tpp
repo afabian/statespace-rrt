@@ -77,5 +77,4 @@ void RRT<State, StateMath>::run() {
     }
 
     status_finish();
-    printFinalPath(std::cout);
 }
