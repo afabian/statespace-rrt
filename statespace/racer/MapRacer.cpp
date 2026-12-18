@@ -1,5 +1,8 @@
 #include <cmath>
 #include <cstdint>
+#include <cerrno>
+#include <cstring>
+#include <iostream>
 #include "MapRacer.h"
 
 MapRacer::MapRacer(std::string pngfile, float _output_scale, float _output_crop_x_min, float _output_crop_y_min, float _output_crop_x_max, float _output_crop_y_max) {
@@ -19,6 +22,13 @@ void MapRacer::setStateRacerMath(StateRacerMath *_stateRacerMath) {
 
 void MapRacer::load_png(std::string pngfile) {
     FILE *fp = fopen(pngfile.c_str(), "rb");
+    if (!fp) {
+        // libpng does not check the stream it is handed, so without this a missing map reached
+        // fread with a null FILE and the process died with no message at all.  Map2D and
+        // MapFloater have had this check for a while; this copy of the loader never got it.
+        std::cerr << "MapRacer: cannot open " << pngfile << ": " << strerror(errno) << std::endl;
+        abort();
+    }
 
     png_structp png = png_create_read_struct(PNG_LIBPNG_VER_STRING, NULL, NULL, NULL);
     if(!png) abort();
@@ -64,6 +74,15 @@ void MapRacer::load_png(std::string pngfile) {
         png_set_gray_to_rgb(png);
 
     png_read_update_info(png, info);
+
+    // make_grayscale() and the vis code both index rows as 4 bytes per pixel.  The transforms above
+    // are meant to guarantee that for every colour type handled here, so check it rather than trust
+    // it.  The same check is in Map2D and MapFloater; this copy never got it either.
+    if (png_get_rowbytes(png, info) != (png_size_t)image_width * 4) {
+        std::cerr << "MapRacer: " << pngfile << " decoded to " << png_get_rowbytes(png, info)
+                  << " bytes per row, expected " << (image_width * 4) << " (RGBA8)" << std::endl;
+        abort();
+    }
 
     if (image_rows) abort();
 
