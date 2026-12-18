@@ -5,20 +5,6 @@
 #include <iostream>
 
 namespace {
-    const char* SCENARIOS[] = {"2d_walls", "2d_field", "2d_elevation", "3d", "floater",
-                               "racer", "racer_short"};
-    const int SCENARIO_COUNT = 7;
-
-    bool knownScenario(const char* name) {
-        bool known = false;
-        for (int i = 0; i < SCENARIO_COUNT; i++) {
-            if (strcmp(SCENARIOS[i], name) == 0) {
-                known = true;
-            }
-        }
-        return known;
-    }
-
     // Reads the value that follows a flag, reporting rather than running off the end of argv.
     bool takeValue(int argc, char* argv[], int* i, const char* flag, const char** out) {
         bool ok = false;
@@ -37,9 +23,9 @@ namespace {
 void Options::printUsage(const char* program) const {
     std::cout
         << "usage: " << program << " [scenario] [options]\n\n"
-        << "  scenario   one of: 2d_walls 2d_field 2d_elevation 3d floater racer\n"
-        << "             racer_short stops a quarter of the way round racer's circuit\n"
-        << "             omit to run every scenario in turn\n\n"
+        << "  scenario   the name field of a .yml scenario file under the scenario root,\n"
+        << "             which is maps/ unless --scenarios says otherwise.  Omit to run every\n"
+        << "             scenario in turn; pass --help to list the ones found\n\n"
         << "  --samples N         sampling passes, overriding the scenario's own figure\n"
         << "  --rewire-passes N   rewiring passes; 0 disables rewiring\n"
         << "  --threads N         worker threads for sampling and table building.\n"
@@ -59,6 +45,7 @@ void Options::printUsage(const char* program) const {
         << "                      is a terminal, so a redirected run never has one anyway\n"
         << "  --lut-search-radius N  racer only: how far, in table cells, a transition lookup\n"
         << "                      looks for a populated cell.  0 is exact-cell only\n"
+        << "  --scenarios DIR     where to look for scenario .yml files (default maps)\n"
         << "  --help              this message\n";
 }
 
@@ -110,6 +97,10 @@ bool Options::parse(int argc, char* argv[]) {
             ok = takeValue(argc, argv, &i, arg, &value);
             if (ok) vis_edge_samples = atoi(value);
         }
+        else if (strcmp(arg, "--scenarios") == 0) {
+            ok = takeValue(argc, argv, &i, arg, &value);
+            if (ok) scenario_root = value;
+        }
         else if (strcmp(arg, "--lut-search-radius") == 0) {
             ok = takeValue(argc, argv, &i, arg, &value);
             if (ok) lut_search_radius = atoi(value);
@@ -119,13 +110,7 @@ bool Options::parse(int argc, char* argv[]) {
             ok = false;
         }
         else if (scenario.empty()) {
-            if (knownScenario(arg)) {
-                scenario = arg;
-            }
-            else {
-                std::cerr << "unknown scenario: " << arg << std::endl;
-                ok = false;
-            }
+            scenario = arg;
         }
         else {
             std::cerr << "unexpected argument: " << arg << std::endl;

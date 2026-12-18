@@ -33,6 +33,9 @@ public:
     std::string visPathFor(const char* name) const;
 
     std::string scenario = "";
+    // Where to look for scenario .yml files.  Overridable so a scratch scenario can live outside
+    // the repository without being copied into maps/.
+    std::string scenario_root = "maps";
     int samples = -1;
     int rewire_passes = -1;
     int threads = -1;
