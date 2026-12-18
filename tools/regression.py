@@ -37,16 +37,18 @@ RESULT_RE = re.compile(r"Final path cost:\s*([-\w.]+),\s*nodes:\s*(\d+)")
 
 
 def find_binary(explicit):
+    # Absolute, because scenarios run from a scratch directory where a relative path would not
+    # resolve.
     if explicit:
         if not os.path.isfile(explicit):
             sys.exit(f"no such binary: {explicit}")
-        return explicit
+        return os.path.abspath(explicit)
     candidates = [
         os.path.join(REPO, "build", "main"),
         os.path.join(REPO, "cmake-build-debug", "main"),
         os.path.join(REPO, "cmake-build-release", "main"),
     ]
-    found = [c for c in candidates if os.path.isfile(c)]
+    found = [os.path.abspath(c) for c in candidates if os.path.isfile(c)]
     if not found:
         sys.exit(
             "could not find a 'main' binary; pass --binary PATH.\n"

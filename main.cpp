@@ -109,8 +109,12 @@ void main_racer() {
     map.configureVis(60);
     ModelRacer model(150, 30, 2, 0.1, 0.0012, 0.001);
     StateRacerMath state_math;
-    state_math.setMax(60, 2, 100, 100);
-    state_math.setRes(20, 1000, 1000);
+    state_math.setMax(60, 2);
+    // Lateral x forward cell counts.  The table only spans the region the car can actually reach
+    // (forward 0 to V_MAX*T_MAX, lateral a few units either side), so these are sized to give
+    // roughly 0.2-unit cells on both axes.  Finer was measured to be worse: the control sweep
+    // cannot fill a finer grid contiguously, so gaps open inside the reachable set.
+    state_math.setRes(20, 75, 600);
     state_math.setSteps(20, 40, 80, 250);
     state_math.setModel(&model);
     state_math.setVis("output/racer/math/");

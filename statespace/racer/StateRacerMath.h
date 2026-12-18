@@ -18,7 +18,7 @@ public:
     StateRacerMath();
 
     void setMap(MapRacer* _map);
-    void setMax(float _V_MAX, float _T_MAX, float _X_MAX, float _Y_MAX);
+    void setMax(float _V_MAX, float _T_MAX);
     void setRes(int _LUT_V_RES, int _LUT_X_RES, int _LUT_Y_RES);
     void setSteps(int _V_STEPS, int _A_STEPS, int _S_STEPS, int _T_STEPS);
     void setLutSearchRadius(int _cells);
@@ -41,11 +41,14 @@ public:
     void setRandomStateConstraints(StateRacer _minimums, StateRacer _maximums);
     StateRacer getRandomState();
 
-    int lutindex(float v0, float dforwardf, float drightf);
+    // lateral is across the car, forward is along it.  Note the index layout: LUT_X_RES bins
+    // the lateral axis and LUT_Y_RES the forward one.
+    int lutindex(float v0, float lateralf, float forwardf);
 
 protected:
     void generateStateTransitionLUT();
-    ModelRacerEdgeCost* findNearestPopulated(float v0, float dforwardf, float drightf);
+    void measureReachableExtents();
+    ModelRacerEdgeCost* findNearestPopulated(float v0, float lateralf, float forwardf);
 
     StateRacer minimums, maximums;
     StateRacer scale, shift;
@@ -57,8 +60,18 @@ protected:
 
     float V_MAX = 10;
     float T_MAX = 10;
-    float X_MAX = 100;
-    float Y_MAX = 100;
+
+    // Extents of the region the table covers, set by measureReachableExtents() rather than
+    // configured.  Forward starts at 0 because the model has no reverse, so nothing can ever end
+    // up behind where it started; a symmetric box spent half this axis on states that cannot
+    // exist.  Lateral stays symmetric but is far narrower than it is long, because steering
+    // authority falls off as 1/(v+1) and the car barely deviates sideways.
+    float lut_forward_max = 0;
+    float lut_lateral_max = 0;
+
+    // Counts samples the main sweep still finds outside the measured extents, so clipping is
+    // reported rather than silent.
+    long lut_clipped_samples = 0;
 
     int LUT_V_RES = 100;
     int LUT_X_RES = 100;

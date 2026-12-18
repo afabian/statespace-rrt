@@ -8,11 +8,9 @@ using namespace std;
 
 StateRacerMath::StateRacerMath() { }
 
-void StateRacerMath::setMax(float _V_MAX, float _T_MAX, float _X_MAX, float _Y_MAX) {
+void StateRacerMath::setMax(float _V_MAX, float _T_MAX) {
     V_MAX = _V_MAX;
     T_MAX = _T_MAX;
-    X_MAX = _X_MAX;
-    Y_MAX = _Y_MAX;
 }
 
 void StateRacerMath::setRes(int _LUT_V_RES, int _LUT_X_RES, int _LUT_Y_RES) {
@@ -57,21 +55,74 @@ void StateRacerMath::setVis(std::string outputPath) {
 
 ////////////////////////////////////////// MODEL SIMULATION //////////////////////////////////////////////
 
-int StateRacerMath::lutindex(float v0, float dforwardf, float drightf) {
+// Bins a relative displacement, expressed in the car's own frame, into the table.  The two axes
+// get different ranges: lateral is symmetric about zero and narrow, forward runs from zero only,
+// since nothing in the table can end up behind where it began.
+int StateRacerMath::lutindex(float v0, float lateralf, float forwardf) {
     int v0idx = int(v0 / V_MAX * float(LUT_V_RES));
     bool v0idx_ok = v0idx >= 0 && v0idx < LUT_V_RES;
 
-    int dforwardidx = int((dforwardf + X_MAX) / (2 * X_MAX) * float(LUT_X_RES));
-    bool dforwardidx_ok = dforwardidx >= 0 && dforwardidx < LUT_X_RES;
+    int lateralidx = int((lateralf + lut_lateral_max) / (2 * lut_lateral_max) * float(LUT_X_RES));
+    bool lateralidx_ok = lateralidx >= 0 && lateralidx < LUT_X_RES;
 
-    int drightidx = int((drightf + Y_MAX) / (2 * Y_MAX) * float(LUT_Y_RES));
-    bool drightidx_ok = drightidx >= 0 && drightidx < LUT_Y_RES;
+    int forwardidx = int(forwardf / lut_forward_max * float(LUT_Y_RES));
+    bool forwardidx_ok = forwardidx >= 0 && forwardidx < LUT_Y_RES;
 
     int idx = v0idx * LUT_X_RES * LUT_Y_RES
-            + dforwardidx * LUT_Y_RES
-            + drightidx;
+            + lateralidx * LUT_Y_RES
+            + forwardidx;
 
-    return v0idx_ok && dforwardidx_ok && drightidx_ok ? idx : -1;
+    return v0idx_ok && lateralidx_ok && forwardidx_ok ? idx : -1;
+}
+
+// Finds how far the car can actually get, so the table covers that and not a box twenty times
+// larger.  Forward is bounded analytically by V_MAX * T_MAX, which no trajectory can exceed.
+// Lateral falls out of the steering dynamics and has no closed form, so it is swept, but coarsely:
+// the extremes come from the extreme controls, so a fraction of the control samples finds
+// essentially the same bound, and a margin covers what a coarse sweep misses.  The main sweep
+// counts anything still outside, so clipping is reported rather than silent.
+void StateRacerMath::measureReachableExtents() {
+    const int COARSE_V = 6, COARSE_A = 4, COARSE_S = 8;
+    const float MARGIN = 1.15f;
+
+    float lateral_reach = 0;
+    const float dt = T_MAX / T_STEPS;
+
+    for (int vstep = 0; vstep <= COARSE_V; vstep++) {
+        float vi = V_MAX * vstep / (COARSE_V + 1);
+        for (int astep = 0; astep <= COARSE_A; astep++) {
+            float accel = -1.0f + 2.0f * astep / COARSE_A;
+            float gas = accel > 0 ? accel : 0;
+            float brake = accel < 0 ? -accel : 0;
+            for (int sstep = 0; sstep <= COARSE_S; sstep++) {
+                float steering = -1.0f + 2.0f * sstep / COARSE_S;
+                model->reset();
+                model->setInitialState(vi);
+                model->setControls(gas, brake, steering);
+                for (int tstep = 0; tstep < T_STEPS; tstep++) {
+                    model->run(dt);
+                    StateRacer reached;
+                    model->getState(&reached);
+                    float lateral = fabsf(reached.x);
+                    if (lateral > lateral_reach) {
+                        lateral_reach = lateral;
+                    }
+                }
+            }
+        }
+    }
+
+    lut_forward_max = V_MAX * T_MAX;
+    lut_lateral_max = lateral_reach * MARGIN;
+
+    // A degenerate model that never turns would leave this at zero and make the lateral bin a
+    // division by zero.
+    if (lut_lateral_max <= 0) {
+        lut_lateral_max = 1;
+    }
+
+    std::cout << "LUT extents: forward [0, " << lut_forward_max << "], lateral +/- "
+              << lut_lateral_max << " (lateral measured " << lateral_reach << ")" << std::endl;
 }
 
 void StateRacerMath::generateStateTransitionLUT() {
@@ -80,6 +131,9 @@ void StateRacerMath::generateStateTransitionLUT() {
     // the main RRT loop will use this map to figure out if two states are connectable, and what the cost is.
     // the table is time, position, and heading invariant, so it looks up data based on initial velocity and final relative position
     // when an entry is found, that entry will provide the final velocity and relative heading
+
+    measureReachableExtents();
+    lut_clipped_samples = 0;
 
     delete [] lut;
     lut = new ModelRacerEdgeCost[LUT_V_RES * LUT_X_RES * LUT_Y_RES]{0};
@@ -112,8 +166,13 @@ void StateRacerMath::generateStateTransitionLUT() {
                     model->run(dt);
                     StateRacer final;
                     model->getState(&final);
+                    // final.x is lateral and final.y forward: the model starts at h = 0 and so
+                    // drives along +y.
                     int idx = lutindex(vi, final.x, final.y);
-                    if (idx != -1) {
+                    if (idx == -1) {
+                        lut_clipped_samples++;
+                    }
+                    else {
                         ModelRacerEdgeCost *cost = &lut[idx];
                         // multiple points can end up rounding to the same LUT index.  In that case keep the one with the lowest cost.
                         if (cost->cost == 0 || cost->cost > t) {
@@ -131,6 +190,12 @@ void StateRacerMath::generateStateTransitionLUT() {
                 }
             }
         }
+    }
+
+    if (lut_clipped_samples > 0) {
+        std::cout << "LUT: " << lut_clipped_samples
+                  << " simulated endpoints fell outside the measured extents and were discarded"
+                  << std::endl;
     }
 
     // todo: fill in gaps in the table???
@@ -208,24 +273,24 @@ ModelRacerEdgeCost* StateRacerMath::edgeCostObj(StateRacer *source, StateRacer *
 //
 // The search stays within one velocity slice: neighbouring slices describe a differently moving
 // car, not a nearby endpoint.
-ModelRacerEdgeCost* StateRacerMath::findNearestPopulated(float v0, float dforwardf, float drightf) {
+ModelRacerEdgeCost* StateRacerMath::findNearestPopulated(float v0, float lateralf, float forwardf) {
     int v0idx = int(v0 / V_MAX * float(LUT_V_RES));
-    int forward_centre = int((dforwardf + X_MAX) / (2 * X_MAX) * float(LUT_X_RES));
-    int right_centre = int((drightf + Y_MAX) / (2 * Y_MAX) * float(LUT_Y_RES));
+    int lateral_centre = int((lateralf + lut_lateral_max) / (2 * lut_lateral_max) * float(LUT_X_RES));
+    int forward_centre = int(forwardf / lut_forward_max * float(LUT_Y_RES));
 
     ModelRacerEdgeCost* found = nullptr;
 
     if (v0idx >= 0 && v0idx < LUT_V_RES) {
         long slice = (long)v0idx * LUT_X_RES * LUT_Y_RES;
         for (int radius = 0; radius <= lut_search_radius && found == nullptr; radius++) {
-            for (int dforward = -radius; dforward <= radius && found == nullptr; dforward++) {
+            for (int dlateral = -radius; dlateral <= radius && found == nullptr; dlateral++) {
                 // Only the perimeter of this ring; everything inside was covered by a smaller one.
-                int step = (dforward == -radius || dforward == radius) ? 1 : 2 * radius;
-                for (int dright = -radius; dright <= radius && found == nullptr; dright += step) {
+                int step = (dlateral == -radius || dlateral == radius) ? 1 : 2 * radius;
+                for (int dforward = -radius; dforward <= radius && found == nullptr; dforward += step) {
+                    int lateral = lateral_centre + dlateral;
                     int forward = forward_centre + dforward;
-                    int right = right_centre + dright;
-                    if (forward >= 0 && forward < LUT_X_RES && right >= 0 && right < LUT_Y_RES) {
-                        ModelRacerEdgeCost* cell = &lut[slice + (long)forward * LUT_Y_RES + right];
+                    if (lateral >= 0 && lateral < LUT_X_RES && forward >= 0 && forward < LUT_Y_RES) {
+                        ModelRacerEdgeCost* cell = &lut[slice + (long)lateral * LUT_Y_RES + forward];
                         if (cell->cost != 0) {
                             found = cell;
                         }
