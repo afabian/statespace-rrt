@@ -294,7 +294,7 @@ void VisApp::rebuildGraphGeometry() {
 
         size_t first = (size_t)edge.first_point * 2;
         if (first + (size_t)edge.point_count * 2 <= data.edge_points.size()) {
-            arcs.polyline(&data.edge_points[first], edge.point_count, color);
+            arcs.polyline2d(&data.edge_points[first], edge.point_count, color);
         }
 
         int parent = data.nodes[(size_t)node].parent;
@@ -322,7 +322,7 @@ void VisApp::rebuildPathGeometry() {
             const VisEdge& edge = data.edges[(size_t)index];
             size_t first = (size_t)edge.first_point * 2;
             if (first + (size_t)edge.point_count * 2 <= data.edge_points.size()) {
-                geometry.polyline(&data.edge_points[first], edge.point_count, COLOR_PATH);
+                geometry.polyline2d(&data.edge_points[first], edge.point_count, COLOR_PATH);
             }
         }
     }
@@ -339,7 +339,7 @@ void VisApp::rebuildSelectionGeometry() {
             const VisEdge& edge = data.edges[(size_t)index];
             size_t first = (size_t)edge.first_point * 2;
             if (first + (size_t)edge.point_count * 2 <= data.edge_points.size()) {
-                geometry.polyline(&data.edge_points[first], edge.point_count, COLOR_SELECTION);
+                geometry.polyline2d(&data.edge_points[first], edge.point_count, COLOR_SELECTION);
             }
         }
         node = data.nodes[(size_t)node].parent;

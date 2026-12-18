@@ -18,21 +18,33 @@ inline uint32_t visRGBA(int r, int g, int b, int a = 255) {
 // goes through one of these: a graph edge, a path, a heading tick, a node.  Holding plot
 // coordinates rather than pixels is what makes panning and zooming free, since the buffer is
 // uploaded once and only the transform changes.
+//
+// Vertices carry three coordinates whatever the run's dimensionality.  A two-dimensional state
+// space stores zero for the third and its camera produces a matrix that ignores it, which keeps one
+// renderer rather than one per dimensionality.
 class VisGeometry {
 
 public:
     void clear();
     void reserveVertices(size_t count);
 
-    void point(float x, float y, uint32_t color);
-    void segment(float x0, float y0, float x1, float y1, uint32_t color);
-    // Appends an n-point polyline as n-1 segments.
-    void polyline(const float* xy, size_t points, uint32_t color);
+    void point(float x, float y, float z, uint32_t color);
+    void segment(float x0, float y0, float z0, float x1, float y1, float z1, uint32_t color);
+    // Appends an n-point polyline as n-1 segments, from interleaved x,y,z.
+    void polyline(const float* xyz, size_t points, uint32_t color);
 
-    size_t vertexCount() const { return xy.size() / 2; }
-    bool empty() const { return xy.empty(); }
+    // A state space with only two coordinates passes only two.  The third is zero and its camera
+    // ignores it, so these are not a lesser path through the renderer, just a shorter call.
+    void point(float x, float y, uint32_t color) { point(x, y, 0.0f, color); }
+    void segment(float x0, float y0, float x1, float y1, uint32_t color) {
+        segment(x0, y0, 0.0f, x1, y1, 0.0f, color);
+    }
+    void polyline2d(const float* xy, size_t points, uint32_t color);
 
-    std::vector<float> xy;
+    size_t vertexCount() const { return xyz.size() / 3; }
+    bool empty() const { return xyz.empty(); }
+
+    std::vector<float> xyz;
     std::vector<uint32_t> rgba;
 
 };
@@ -51,7 +63,7 @@ public:
 
 private:
     GLuint vao = 0;
-    GLuint vbo_xy = 0;
+    GLuint vbo_xyz = 0;
     GLuint vbo_rgba = 0;
     GLsizei count = 0;
     size_t capacity_vertices = 0;

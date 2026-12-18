@@ -8,11 +8,11 @@ const char* FLAT_VERTEX_SHADER =
     "#version 150\n"
     "uniform mat4 transform;\n"
     "uniform float point_size;\n"
-    "in vec2 in_xy;\n"
+    "in vec3 in_xyz;\n"
     "in vec4 in_color;\n"
     "out vec4 vertex_color;\n"
     "void main() {\n"
-    "    gl_Position = transform * vec4(in_xy, 0.0, 1.0);\n"
+    "    gl_Position = transform * vec4(in_xyz, 1.0);\n"
     "    gl_PointSize = point_size;\n"
     "    vertex_color = in_color;\n"
     "}\n";
@@ -29,11 +29,11 @@ const char* FLAT_FRAGMENT_SHADER =
 const char* MAP_VERTEX_SHADER =
     "#version 150\n"
     "uniform mat4 transform;\n"
-    "in vec2 in_xy;\n"
+    "in vec2 in_quad;\n"
     "in vec2 in_uv;\n"
     "out vec2 vertex_uv;\n"
     "void main() {\n"
-    "    gl_Position = transform * vec4(in_xy, 0.0, 1.0);\n"
+    "    gl_Position = transform * vec4(in_quad, 0.0, 1.0);\n"
     "    vertex_uv = in_uv;\n"
     "}\n";
 
@@ -86,7 +86,8 @@ bool linkProgram(const char* vertex_source, const char* fragment_source,
     glAttachShader(program, fragment);
     // Fixed attribute slots, so every buffer in this file can use the same layout without
     // querying locations: 0 is position, 1 is colour or texture coordinate.
-    glBindAttribLocation(program, 0, "in_xy");
+    glBindAttribLocation(program, 0, "in_xyz");
+    glBindAttribLocation(program, 0, "in_quad");
     glBindAttribLocation(program, 1, "in_color");
     glBindAttribLocation(program, 1, "in_uv");
     glLinkProgram(program);
@@ -113,27 +114,36 @@ bool linkProgram(const char* vertex_source, const char* fragment_source,
 }
 
 void VisGeometry::clear() {
-    xy.clear();
+    xyz.clear();
     rgba.clear();
 }
 
 void VisGeometry::reserveVertices(size_t count) {
-    xy.reserve(count * 2);
+    xyz.reserve(count * 3);
     rgba.reserve(count);
 }
 
-void VisGeometry::point(float x, float y, uint32_t color) {
-    xy.push_back(x);
-    xy.push_back(y);
+void VisGeometry::point(float x, float y, float z, uint32_t color) {
+    xyz.push_back(x);
+    xyz.push_back(y);
+    xyz.push_back(z);
     rgba.push_back(color);
 }
 
-void VisGeometry::segment(float x0, float y0, float x1, float y1, uint32_t color) {
-    point(x0, y0, color);
-    point(x1, y1, color);
+void VisGeometry::segment(float x0, float y0, float z0, float x1, float y1, float z1,
+                          uint32_t color) {
+    point(x0, y0, z0, color);
+    point(x1, y1, z1, color);
 }
 
 void VisGeometry::polyline(const float* source, size_t points, uint32_t color) {
+    for (size_t i = 1; i < points; i++) {
+        segment(source[(i - 1) * 3], source[(i - 1) * 3 + 1], source[(i - 1) * 3 + 2],
+                source[i * 3], source[i * 3 + 1], source[i * 3 + 2], color);
+    }
+}
+
+void VisGeometry::polyline2d(const float* source, size_t points, uint32_t color) {
     for (size_t i = 1; i < points; i++) {
         segment(source[(i - 1) * 2], source[(i - 1) * 2 + 1],
                 source[i * 2], source[i * 2 + 1], color);
@@ -145,11 +155,11 @@ VisVertexBuffer::~VisVertexBuffer() {
 }
 
 void VisVertexBuffer::release() {
-    if (vbo_xy != 0) glDeleteBuffers(1, &vbo_xy);
+    if (vbo_xyz != 0) glDeleteBuffers(1, &vbo_xyz);
     if (vbo_rgba != 0) glDeleteBuffers(1, &vbo_rgba);
     if (vao != 0) glDeleteVertexArrays(1, &vao);
     vao = 0;
-    vbo_xy = 0;
+    vbo_xyz = 0;
     vbo_rgba = 0;
     count = 0;
     capacity_vertices = 0;
@@ -158,7 +168,7 @@ void VisVertexBuffer::release() {
 void VisVertexBuffer::upload(const VisGeometry& geometry) {
     if (vao == 0) {
         glGenVertexArrays(1, &vao);
-        glGenBuffers(1, &vbo_xy);
+        glGenBuffers(1, &vbo_xyz);
         glGenBuffers(1, &vbo_rgba);
     }
 
@@ -173,17 +183,17 @@ void VisVertexBuffer::upload(const VisGeometry& geometry) {
     bool grew = vertices > capacity_vertices;
     if (grew) capacity_vertices = vertices;
 
-    glBindBuffer(GL_ARRAY_BUFFER, vbo_xy);
+    glBindBuffer(GL_ARRAY_BUFFER, vbo_xyz);
     if (grew) {
-        glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(vertices * 2 * sizeof(float)),
-                     geometry.xy.data(), GL_STATIC_DRAW);
+        glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(vertices * 3 * sizeof(float)),
+                     geometry.xyz.data(), GL_STATIC_DRAW);
     }
     else {
-        glBufferSubData(GL_ARRAY_BUFFER, 0, (GLsizeiptr)(vertices * 2 * sizeof(float)),
-                        geometry.xy.data());
+        glBufferSubData(GL_ARRAY_BUFFER, 0, (GLsizeiptr)(vertices * 3 * sizeof(float)),
+                        geometry.xyz.data());
     }
     glEnableVertexAttribArray(0);
-    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 2 * sizeof(float), (void*)0);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void*)0);
 
     glBindBuffer(GL_ARRAY_BUFFER, vbo_rgba);
     if (grew) {
