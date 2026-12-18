@@ -32,6 +32,7 @@ void MapRacer::addVisPoint(StateRacer *point, unsigned int color, bool big) {
     if (point->y < 0 || point->y >= image_height) return;
 
     if (big) {
+        // The four neighbours plus the point itself, which the plus shape would otherwise omit.
         StateRacer point2 = *point; point2.x += 1.0/output_scale;
         addVisPoint(&point2, color);
         point2 = *point; point2.x -= 1.0/output_scale;
@@ -40,6 +41,8 @@ void MapRacer::addVisPoint(StateRacer *point, unsigned int color, bool big) {
         addVisPoint(&point2, color);
         point2 = *point; point2.y -= 1.0/output_scale;
         addVisPoint(&point2, color);
+        point2 = *point;
+        addVisPoint(&point2, color);
     }
 
     else {
@@ -47,9 +50,12 @@ void MapRacer::addVisPoint(StateRacer *point, unsigned int color, bool big) {
         int y = int((image_height - point->y - 1) * output_scale) - output_shift_y;
         if (x >= 0 && y >= 0 && x < output_width_cropped && y < output_height_cropped) {
             png_bytep row = vis_rows[y];
-            row[x * 4 + 0] = (color >> 0) & 0x000000ff;
+            // Output is PNG_COLOR_TYPE_RGBA, so byte 0 is red.  color is 0xRRGGBB.  These three
+            // were the other way round, which swapped red and blue: the engine draws the final
+            // path with 0x00ff0000 and it came out blue on the racer map alone.
+            row[x * 4 + 0] = (color >> 16) & 0x000000ff;
             row[x * 4 + 1] = (color >> 8) & 0x000000ff;
-            row[x * 4 + 2] = (color >> 16) & 0x000000ff;
+            row[x * 4 + 2] = (color >> 0) & 0x000000ff;
             row[x * 4 + 3] = 255;
         }
     }

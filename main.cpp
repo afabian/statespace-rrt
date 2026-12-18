@@ -174,7 +174,7 @@ void main_racer(const Options& opt) {
     state_math.setThreads(opt.threadsOr(1));
     state_math.setModel(&model);
     state_math.setVis("output/racer/math/");
-    RRT<StateRacer,StateRacerMath,MapRacer> rrt(&map, &state_math);
+    RRT<StateRacer,StateRacerMath> rrt(&map, &state_math);
     StateRacer start{350, 35, 0, -M_PI_2};
     StateRacer goal(390, 35, 0, -M_PI_2);
     rrt.setStartState(&start);

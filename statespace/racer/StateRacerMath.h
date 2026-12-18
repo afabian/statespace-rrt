@@ -18,6 +18,11 @@ class MapRacer;
 class StateRacerMath {
 
 public:
+    // The Map this plug-in pairs with, which is what lets RRT<StateRacer, StateRacerMath> be
+    // written with two arguments like every other scenario.  2d, 3d and floater all declared this;
+    // racer did not, which is why its scenario was the only one spelling out all three.
+    using MapType = MapRacer;
+
     StateRacerMath();
 
     void setMap(MapRacer* _map);
