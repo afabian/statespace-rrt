@@ -3,6 +3,8 @@ cmake-build-release
 # build/ is the usual one; build-asan, build-tsan and the like are the sanitiser variants.
 build-*/
 output
+# Viewer exports.  Generated, and a 200k-node racer run is about 30 MB of them.
+*.rrtvis
 .idea
 .vscode
 
