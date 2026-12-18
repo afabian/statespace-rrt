@@ -465,8 +465,10 @@ void VisApp::handleKey(int sdl_keycode) {
         quit = true;
     }
     else if (sdl_keycode == SDLK_p && selected >= 0 && selected < (int)data.nodes.size()) {
+        // Bounded at both ends, like every other place a parent index is followed here: the index
+        // comes from the file, and -1 is only one of the ways it can fail to name a node.
         int parent = data.nodes[(size_t)selected].parent;
-        if (parent >= 0) {
+        if (parent >= 0 && parent < (int)data.nodes.size()) {
             selectNode(parent);
             camera.center_x = data.nodes[(size_t)parent].x;
             camera.center_y = data.nodes[(size_t)parent].y;

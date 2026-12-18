@@ -231,10 +231,22 @@ bool VisData::load(const std::string& filename, std::string* error) {
         return false;
     }
 
+    // How long the file really is, so a declared chunk length can be checked against it.  Without
+    // this the reader sizes its buffer from a number the file supplies: a run killed partway
+    // through its export, which is the likeliest damaged file here, leaves a length field reading
+    // as garbage, and resize() then either throws or asks for terabytes.  Either way the process
+    // dies where the contract says load() returns false with error set.
+    long file_bytes = 0;
+    if (fseek(fp, 0, SEEK_END) == 0) {
+        file_bytes = ftell(fp);
+    }
+    rewind(fp);
+
     char magic[6] = { 0 };
     uint16_t version = 0;
     uint32_t chunk_count = 0;
-    bool ok = fread(magic, 1, sizeof(magic), fp) == sizeof(magic)
+    bool ok = file_bytes > 0
+           && fread(magic, 1, sizeof(magic), fp) == sizeof(magic)
            && fread(&version, sizeof(version), 1, fp) == 1
            && fread(&chunk_count, sizeof(chunk_count), 1, fp) == 1;
     if (ok && memcmp(magic, RRTVIS_MAGIC, sizeof(magic)) != 0) {
@@ -255,6 +267,15 @@ bool VisData::load(const std::string& filename, std::string* error) {
         uint64_t bytes = 0;
         ok = fread(tag, 1, 8, fp) == 8 && fread(&bytes, sizeof(bytes), 1, fp) == 1;
         if (!ok) break;
+
+        long position = ftell(fp);
+        if (position < 0 || bytes > (uint64_t)(file_bytes - position)) {
+            if (error != nullptr) {
+                *error = filename + " declares a chunk longer than the file";
+            }
+            ok = false;
+            break;
+        }
 
         payload.resize((size_t)bytes);
         if (bytes > 0) {
@@ -306,6 +327,14 @@ bool VisData::load(const std::string& filename, std::string* error) {
             ChunkReader reader(payload.data(), payload.size());
             uint32_t count = 0;
             ok = reader.u32(&count) && reader.u32(&field_stride);
+            // A node record is two int32s, three floats and one float per field.  Refusing a count
+            // the payload cannot hold stops a damaged header from asking for an allocation sized
+            // by a number nothing has corroborated.
+            uint64_t record_bytes = 5 * sizeof(uint32_t) + (uint64_t)field_stride * sizeof(float);
+            if (ok && (uint64_t)count * record_bytes > reader.remaining()) {
+                if (error != nullptr) *error = "node chunk declares more nodes than it holds";
+                ok = false;
+            }
             if (ok) {
                 nodes.resize(count);
                 node_fields.resize((size_t)count * field_stride);
@@ -327,6 +356,11 @@ bool VisData::load(const std::string& filename, std::string* error) {
             ChunkReader reader(payload.data(), payload.size());
             uint32_t count = 0;
             ok = reader.u32(&count);
+            // Each edge carries at least its node index and point count, whatever its geometry.
+            if (ok && (uint64_t)count * (2 * sizeof(uint32_t)) > reader.remaining()) {
+                if (error != nullptr) *error = "edge chunk declares more edges than it holds";
+                ok = false;
+            }
             if (ok) edges.resize(count);
             for (uint32_t i = 0; ok && i < count; i++) {
                 uint32_t points = 0;
@@ -349,6 +383,10 @@ bool VisData::load(const std::string& filename, std::string* error) {
             ChunkReader reader(payload.data(), payload.size());
             uint32_t count = 0;
             ok = reader.u32(&count);
+            if (ok && (uint64_t)count * sizeof(int32_t) > reader.remaining()) {
+                if (error != nullptr) *error = "path chunk declares more nodes than it holds";
+                ok = false;
+            }
             if (ok) path.resize(count);
             for (uint32_t i = 0; ok && i < count; i++) {
                 ok = reader.i32(&path[i]);
@@ -361,6 +399,18 @@ bool VisData::load(const std::string& filename, std::string* error) {
     }
 
     fclose(fp);
+
+    // FIELDS and NODES describe the same per-node layout from different chunks, and the viewer
+    // reads a node's values by walking fields.  Nothing has tied the two together until here, so a
+    // file whose NODES chunk declares fewer floats per node than FIELDS has entries reads one past
+    // the end of the last node's values.
+    if (ok && field_stride != (uint32_t)fields.size()) {
+        if (error != nullptr) {
+            *error = filename + " declares " + numberToString(fields.size()) + " fields but "
+                   + numberToString(field_stride) + " values per node";
+        }
+        ok = false;
+    }
 
     buildEdgeIndex();
 
