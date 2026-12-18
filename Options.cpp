@@ -1,0 +1,121 @@
+#include "Options.h"
+
+#include <cstdlib>
+#include <cstring>
+#include <iostream>
+
+namespace {
+    const char* SCENARIOS[] = {"2d_walls", "2d_field", "2d_elevation", "3d", "floater", "racer"};
+    const int SCENARIO_COUNT = 6;
+
+    bool knownScenario(const char* name) {
+        bool known = false;
+        for (int i = 0; i < SCENARIO_COUNT; i++) {
+            if (strcmp(SCENARIOS[i], name) == 0) {
+                known = true;
+            }
+        }
+        return known;
+    }
+
+    // Reads the value that follows a flag, reporting rather than running off the end of argv.
+    bool takeValue(int argc, char* argv[], int* i, const char* flag, const char** out) {
+        bool ok = false;
+        if (*i + 1 < argc) {
+            (*i)++;
+            *out = argv[*i];
+            ok = true;
+        }
+        else {
+            std::cerr << flag << " needs a value" << std::endl;
+        }
+        return ok;
+    }
+}
+
+void Options::printUsage(const char* program) const {
+    std::cout
+        << "usage: " << program << " [scenario] [options]\n\n"
+        << "  scenario   one of: 2d_walls 2d_field 2d_elevation 3d floater racer\n"
+        << "             omit to run every scenario in turn\n\n"
+        << "  --samples N         sampling passes, overriding the scenario's own figure\n"
+        << "  --rewire-passes N   rewiring passes; 0 disables rewiring\n"
+        << "  --threads N         worker threads for sampling and table building.\n"
+        << "                      1 is single-threaded and reproducible; above 1 trades\n"
+        << "                      reproducibility for speed, since threads race to add nodes\n"
+        << "  --seed N            random seed, for reproducing a particular single-threaded run\n"
+        << "  --goal-bias PCT     percent of samples drawn at the goal rather than uniformly\n"
+        << "  --goal-threshold PCT  how close to the goal counts as reaching it, as a percent\n"
+        << "                      of the map diagonal\n"
+        << "  --no-output         skip the PNG and video writing\n"
+        << "  --help              this message\n";
+}
+
+bool Options::parse(int argc, char* argv[]) {
+    bool ok = true;
+
+    for (int i = 1; i < argc && ok; i++) {
+        const char* arg = argv[i];
+        const char* value = nullptr;
+
+        if (strcmp(arg, "--help") == 0 || strcmp(arg, "-h") == 0) {
+            help = true;
+        }
+        else if (strcmp(arg, "--no-output") == 0) {
+            no_output = true;
+        }
+        else if (strcmp(arg, "--samples") == 0) {
+            ok = takeValue(argc, argv, &i, arg, &value);
+            if (ok) samples = atoi(value);
+        }
+        else if (strcmp(arg, "--rewire-passes") == 0) {
+            ok = takeValue(argc, argv, &i, arg, &value);
+            if (ok) rewire_passes = atoi(value);
+        }
+        else if (strcmp(arg, "--threads") == 0) {
+            ok = takeValue(argc, argv, &i, arg, &value);
+            if (ok) threads = atoi(value);
+        }
+        else if (strcmp(arg, "--seed") == 0) {
+            ok = takeValue(argc, argv, &i, arg, &value);
+            if (ok) seed = atoi(value);
+        }
+        else if (strcmp(arg, "--goal-bias") == 0) {
+            ok = takeValue(argc, argv, &i, arg, &value);
+            if (ok) goal_bias_pct = (float)atof(value);
+        }
+        else if (strcmp(arg, "--goal-threshold") == 0) {
+            ok = takeValue(argc, argv, &i, arg, &value);
+            if (ok) goal_threshold_pct = (float)atof(value);
+        }
+        else if (arg[0] == '-') {
+            std::cerr << "unknown option: " << arg << std::endl;
+            ok = false;
+        }
+        else if (scenario.empty()) {
+            if (knownScenario(arg)) {
+                scenario = arg;
+            }
+            else {
+                std::cerr << "unknown scenario: " << arg << std::endl;
+                ok = false;
+            }
+        }
+        else {
+            std::cerr << "unexpected argument: " << arg << std::endl;
+            ok = false;
+        }
+    }
+
+    if (ok && threads == 0) {
+        std::cerr << "--threads must be at least 1" << std::endl;
+        ok = false;
+    }
+
+    return ok;
+}
+
+// With no scenario named, every scenario runs, which is what a bare invocation has always done.
+bool Options::wants(const char* name) const {
+    return scenario.empty() || scenario == name;
+}

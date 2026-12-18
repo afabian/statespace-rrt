@@ -1,4 +1,5 @@
 #include "RRT.h"
+#include "Options.h"
 
 #include "statespace/2d/State2D.h"
 #include "statespace/2d/State2DMath.h"
@@ -25,85 +26,85 @@
 using namespace std;
 using namespace std::chrono;
 
-void main_2d_walls() {
+void main_2d_walls(const Options& opt) {
     Map2D map("maps/2d/walls.png");
     State2DMath state_math(1);
     RRT<State2D,State2DMath> rrt(&map, &state_math);
     State2D start{10*5, 215*5};
     State2D goal(275*5, 15*5);
     rrt.setStartState(&start);
-    rrt.setGoalState(&goal, 1);
-    rrt.configureSampling(5001, false);
-    rrt.configureGoalBias(5);
-    rrt.configureRewiring(true, 5, 10);
-    rrt.configureDebugOutput(true, true, "output/2d/walls/");
+    rrt.setGoalState(&goal, opt.goalThresholdOr(1));
+    rrt.configureSampling(opt.samplesOr(5001), false);
+    rrt.configureGoalBias(opt.goalBiasOr(5));
+    rrt.configureRewiring(opt.rewirePassesOr(10) > 0, 5, opt.rewirePassesOr(10));
+    rrt.configureDebugOutput(opt.debugOutputOr(true), opt.debugOutputOr(true), "output/2d/walls/");
     rrt.run();
     cout << "2d Walls: Final path cost: " << rrt.getGoalCost() << ", nodes: " << rrt.getNodeCount() << endl;
 }
 
-void main_2d_field() {
+void main_2d_field(const Options& opt) {
     Map2D map("maps/2d/field.png");
     State2DMath state_math(10);
     RRT<State2D,State2DMath> rrt(&map, &state_math);
     State2D start{50, 950};
     State2D goal(950, 50);
     rrt.setStartState(&start);
-    rrt.setGoalState(&goal, 1);
-    rrt.configureSampling(5001, false);
-    rrt.configureGoalBias(5);
-    rrt.configureRewiring(true, 5, 10);
-    rrt.configureDebugOutput(true, true, "output/2d/field/");
+    rrt.setGoalState(&goal, opt.goalThresholdOr(1));
+    rrt.configureSampling(opt.samplesOr(5001), false);
+    rrt.configureGoalBias(opt.goalBiasOr(5));
+    rrt.configureRewiring(opt.rewirePassesOr(10) > 0, 5, opt.rewirePassesOr(10));
+    rrt.configureDebugOutput(opt.debugOutputOr(true), opt.debugOutputOr(true), "output/2d/field/");
     rrt.run();
     cout << "2D Field: Final path cost: " << rrt.getGoalCost() << ", nodes: " << rrt.getNodeCount() << endl;
 }
 
-void main_2d_elevation() {
+void main_2d_elevation(const Options& opt) {
     Map2D map("maps/2d/elevation.png");
     State2DElevationMath state_math(1000);
     RRT<State2D,State2DElevationMath> rrt(&map, &state_math);
     State2D start{50, 50};
     State2D goal(550, 550);
     rrt.setStartState(&start);
-    rrt.setGoalState(&goal, 1);
-    rrt.configureSampling(10001, false);
-    rrt.configureGoalBias(5);
-    rrt.configureRewiring(true, 5, 10);
-    rrt.configureDebugOutput(true, true, "output/2d/elevation/");
+    rrt.setGoalState(&goal, opt.goalThresholdOr(1));
+    rrt.configureSampling(opt.samplesOr(10001), false);
+    rrt.configureGoalBias(opt.goalBiasOr(5));
+    rrt.configureRewiring(opt.rewirePassesOr(10) > 0, 5, opt.rewirePassesOr(10));
+    rrt.configureDebugOutput(opt.debugOutputOr(true), opt.debugOutputOr(true), "output/2d/elevation/");
     rrt.run();
     cout << "2D Elevation: Final path cost: " << rrt.getGoalCost() << ", nodes: " << rrt.getNodeCount() << endl;
 }
 
-void main_3d() {
+void main_3d(const Options& opt) {
     Map3D map_3d("maps/3d/test1.txt");
     State3DMath state_math_3d(1);
     RRT<State3D,State3DMath> rrt(&map_3d, &state_math_3d);
     State3D start_3d{5, 5, 5};
     State3D goal_3d(95, 95, 95);
     rrt.setStartState(&start_3d);
-    rrt.setGoalState(&goal_3d, 5);
-    rrt.configureSampling(20001, true);
-    rrt.configureRewiring(true, 25, 10);
-    rrt.configureDebugOutput(true, true, "output/3d/");
+    rrt.setGoalState(&goal_3d, opt.goalThresholdOr(5));
+    rrt.configureSampling(opt.samplesOr(20001), true);
+    rrt.configureRewiring(opt.rewirePassesOr(10) > 0, 25, opt.rewirePassesOr(10));
+    rrt.configureDebugOutput(opt.debugOutputOr(true), opt.debugOutputOr(true), "output/3d/");
     rrt.run();
     cout << "3D: Final path cost: " << rrt.getGoalCost() << ", nodes: " << rrt.getNodeCount() << endl;
 }
 
-void main_floater() {
+void main_floater(const Options& opt) {
     MapFloater map("maps/floater/floater.png", 300);
     StateFloaterMath state_math(20, 1);
     RRT<StateFloater,StateFloaterMath> rrt(&map, &state_math);
     StateFloater start{50, 550, 0};
     StateFloater goal(950, 50, 0);
     rrt.setStartState(&start);
-    rrt.setGoalState(&goal, 10);
-    rrt.configureSampling(20001, false);
-    rrt.configureRewiring(true, 5, 2);
-    rrt.configureDebugOutput(true, true, "output/floater/");
+    rrt.setGoalState(&goal, opt.goalThresholdOr(10));
+    rrt.configureSampling(opt.samplesOr(20001), false);
+    rrt.configureRewiring(opt.rewirePassesOr(2) > 0, 5, opt.rewirePassesOr(2));
+    rrt.configureDebugOutput(opt.debugOutputOr(true), opt.debugOutputOr(true), "output/floater/");
     rrt.run();
     cout << "Floater: Final path cost: " << rrt.getGoalCost() << ", nodes: " << rrt.getNodeCount() << endl;
 }
 
-void main_racer() {
+void main_racer(const Options& opt) {
     MapRacer map("maps/racer/lagunaseca.png", 10, 0.25, 0, 0.5, 0.15);
     //MapRacer map("maps/racer/lagunaseca.png", 10);
     map.configureVis(60);
@@ -122,35 +123,45 @@ void main_racer() {
     StateRacer start{350, 35, 0, -M_PI_2};
     StateRacer goal(390, 35, 0, -M_PI_2);
     rrt.setStartState(&start);
-    rrt.setGoalState(&goal, 10);
-    rrt.configureSampling(1000, false);
-    rrt.configureRewiring(true, 5, 2);
-    rrt.configureDebugOutput(true, true, "output/racer/rrt/");
+    rrt.setGoalState(&goal, opt.goalThresholdOr(10));
+    rrt.configureSampling(opt.samplesOr(1000), false);
+    rrt.configureRewiring(opt.rewirePassesOr(2) > 0, 5, opt.rewirePassesOr(2));
+    rrt.configureDebugOutput(opt.debugOutputOr(true), opt.debugOutputOr(true), "output/racer/rrt/");
     rrt.run();
     cout << "Racer: Final path cost: " << rrt.getGoalCost() << ", nodes: " << rrt.getNodeCount() << endl;
 }
 
 int main(int argc, char* argv[]) {
+    Options opt;
+    if (!opt.parse(argc, argv)) {
+        return 1;
+    }
+    if (opt.help) {
+        opt.printUsage(argv[0]);
+        return 0;
+    }
+
+    srand(opt.seedOr(1));
+
     auto start = high_resolution_clock::now();
 
-    if (argc == 1 || strcmp(argv[1], "2d_walls") == 0) {
-        main_2d_walls();
+    if (opt.wants("2d_walls")) {
+        main_2d_walls(opt);
     }
-    if (argc == 1 || strcmp(argv[1], "2d_field") == 0) {
-        main_2d_field();
+    if (opt.wants("2d_field")) {
+        main_2d_field(opt);
     }
-    if (argc == 1 || strcmp(argv[1], "2d_elevation") == 0) {
-        main_2d_elevation();
+    if (opt.wants("2d_elevation")) {
+        main_2d_elevation(opt);
     }
-    if (argc == 1 || strcmp(argv[1], "3d") == 0) {
-        main_3d();
+    if (opt.wants("3d")) {
+        main_3d(opt);
     }
-    if (argc == 1 || strcmp(argv[1], "floater") == 0) {
-        main_floater();
+    if (opt.wants("floater")) {
+        main_floater(opt);
     }
-
-    if (argc == 1 || strcmp(argv[1], "racer") == 0) {
-        main_racer();
+    if (opt.wants("racer")) {
+        main_racer(opt);
     }
 
     auto finish = high_resolution_clock::now();

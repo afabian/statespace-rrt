@@ -5,47 +5,97 @@
 #include <iostream>
 
 template<class State>
-RRTGraph<State>::RRTGraph() {
-    nodes.reserve(RRTGRAPH_MAX_NODE_COUNT);
+RRTGraph<State>::RRTGraph() : slots_claimed(0), nodes_size(0) {
+    // Every slot is constructed up front rather than on first use, because a thread claiming a
+    // slot concurrently cannot also grow the container.  The pool was already reserved at this
+    // size, so this costs one default construction per slot and no extra memory.
+    nodes.resize(RRTGRAPH_MAX_NODE_COUNT);
+    slot_published.reset(new std::atomic<bool>[RRTGRAPH_MAX_NODE_COUNT]);
+    for (int i = 0; i < RRTGRAPH_MAX_NODE_COUNT; i++) {
+        slot_published[i].store(false, std::memory_order_relaxed);
+    }
 }
 
+// Claims the next slot and fills it.  The increment is atomic so several threads can claim
+// without colliding; the publish at the end is a release, pairing with the acquire in slotLive(),
+// so a reader that sees the slot published also sees everything written into it.
 template<class State>
-Node<State> *RRTGraph<State>::addNode(State *_state, Node<State> *_parent, float _cost) {
-    Node<State>* output = addNode(_state);
-    output->parent = _parent;
-    output->cost = _cost;
-    return output;
-}
-
-template <class State>
-Node<State>* RRTGraph<State>::addNode(State* _state) {
-    // Guards nodes.size(), the slot count consumed, not nodes_size, the live count: delNode()
-    // decrements the latter but never reclaims the slot, so it understates pool usage.  Growing
-    // past the reservation would reallocate and invalidate every Node pointer in the tree, so
-    // this check is what keeps those pointers valid, not just what reports exhaustion.
-    if (nodes.size() == RRTGRAPH_MAX_NODE_COUNT) {
+Node<State>* RRTGraph<State>::claimSlot(State *_state, Node<State> *_parent, float _cost) {
+    int index = slots_claimed.fetch_add(1, std::memory_order_relaxed);
+    if (index >= RRTGRAPH_MAX_NODE_COUNT) {
         std::cerr << "Out of graph storage space!  Increase RRTGRAPH_MAX_NODE_COUNT." << std::endl;
         exit(1);
     }
 
-    nodes.emplace_back();
-    Node<State>& added = nodes.back();
+    Node<State>& added = nodes[index];
     added.state = *_state;
-    added.cost = NAN;
-    added.parent = nullptr;
+    added.cost = _cost;
+    added.parent = _parent;
     added.next = nullptr;
-    added.prev = node_last;
+    added.prev = nullptr;
     added.child_first = nullptr;
     added.sibling_next = nullptr;
+    added.deleted = false;
+
+    nodes_size.fetch_add(1, std::memory_order_relaxed);
+    slot_published[index].store(true, std::memory_order_release);
+    return &added;
+}
+
+template<class State>
+Node<State> *RRTGraph<State>::addNode(State *_state, Node<State> *_parent, float _cost) {
+    Node<State>* added = claimSlot(_state, _parent, _cost);
+    // Linking is serial-only; a concurrent caller uses addNodeConcurrent and relinks later.
+    added->prev = node_last;
     if (node_first == nullptr) {
-        node_first = &added;
+        node_first = added;
     }
     if (node_last != nullptr) {
-        node_last->next = &added;
+        node_last->next = added;
     }
-    node_last = &added;
-    nodes_size++;
-    return &added;
+    node_last = added;
+    return added;
+}
+
+template <class State>
+Node<State>* RRTGraph<State>::addNode(State* _state) {
+    return addNode(_state, nullptr, NAN);
+}
+
+template <class State>
+Node<State>* RRTGraph<State>::addNodeConcurrent(State* _state, Node<State>* _parent, float _cost) {
+    return claimSlot(_state, _parent, _cost);
+}
+
+// Rebuilds the list over every published, undeleted slot, in slot order.  Run between parallel
+// rounds, so that rewiring, pruning, rendering and anything else that walks first()/next sees a
+// complete and consistent list.
+template <class State>
+void RRTGraph<State>::relinkLiveNodes() {
+    node_first = nullptr;
+    node_last = nullptr;
+    int live = 0;
+    int claimed = slots_claimed.load(std::memory_order_acquire);
+
+    for (int i = 0; i < claimed; i++) {
+        if (slot_published[i].load(std::memory_order_acquire)) {
+            Node<State>* node = &nodes[i];
+            if (!node->deleted) {
+                node->next = nullptr;
+                node->prev = node_last;
+                if (node_first == nullptr) {
+                    node_first = node;
+                }
+                if (node_last != nullptr) {
+                    node_last->next = node;
+                }
+                node_last = node;
+                live++;
+            }
+        }
+    }
+
+    nodes_size.store(live, std::memory_order_relaxed);
 }
 
 template <class State>
@@ -70,13 +120,25 @@ void RRTGraph<State>::delNode(Node<State>* node) {
         node_last = node->prev;
     }
     // node's own next/prev are deliberately left intact: delete_high_cost_nodes() advances
-    // through node->next after deleting node.
-    nodes_size--;
+    // through node->next after deleting node.  The flag is what keeps a later relink from
+    // bringing it back.
+    node->deleted = true;
+    nodes_size.fetch_sub(1, std::memory_order_relaxed);
 }
 
 template<class State>
 Node<State> *RRTGraph<State>::atIndex(int _index) {
     return &nodes[_index];
+}
+
+template<class State>
+int RRTGraph<State>::slotCount() {
+    return slots_claimed.load(std::memory_order_acquire);
+}
+
+template<class State>
+bool RRTGraph<State>::slotLive(int _index) {
+    return slot_published[_index].load(std::memory_order_acquire) && !nodes[_index].deleted;
 }
 
 template <class State>
@@ -98,7 +160,7 @@ Node<State> *RRTGraph<State>::first() {
 
 template <class State>
 int RRTGraph<State>::size() {
-    return nodes_size;
+    return nodes_size.load(std::memory_order_relaxed);
 }
 
 template <class State>

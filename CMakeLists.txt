@@ -43,6 +43,8 @@ add_executable(main
         RRT.h
         utils.cpp
         utils.h
+        Options.cpp
+        Options.h
         statespace/2d/State2D.cpp
         statespace/2d/State2D.h
         statespace/2d/State2DMathBase.h
