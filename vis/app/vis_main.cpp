@@ -89,6 +89,12 @@ int main(int argc, char* argv[]) {
     ImGui_ImplSDL2_InitForOpenGL(window, context);
     ImGui_ImplOpenGL3_Init("#version 150");
 
+    // Which renderer actually came back, because a session that silently falls back to software
+    // looks exactly like a viewer that is too slow for the run it was given.
+    const GLubyte* renderer = glGetString(GL_RENDERER);
+    std::cout << "rrtvis: OpenGL renderer: "
+              << (renderer != nullptr ? (const char*)renderer : "unknown") << std::endl;
+
     if (!app.initGraphics(&error)) {
         std::cerr << "rrtvis: " << error << std::endl;
         ImGui_ImplOpenGL3_Shutdown();

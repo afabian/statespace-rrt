@@ -52,6 +52,8 @@ void Options::printUsage(const char* program) const {
         << "                      A file when one scenario runs, a directory when several do\n"
         << "  --vis-edge-samples N  points per exported edge, for state spaces whose transitions\n"
         << "                      are curves; 2 draws every edge as a straight chord\n"
+        << "  --lut-search-radius N  racer only: how far, in table cells, a transition lookup\n"
+        << "                      looks for a populated cell.  0 is exact-cell only\n"
         << "  --help              this message\n";
 }
 
@@ -99,6 +101,10 @@ bool Options::parse(int argc, char* argv[]) {
         else if (strcmp(arg, "--vis-edge-samples") == 0) {
             ok = takeValue(argc, argv, &i, arg, &value);
             if (ok) vis_edge_samples = atoi(value);
+        }
+        else if (strcmp(arg, "--lut-search-radius") == 0) {
+            ok = takeValue(argc, argv, &i, arg, &value);
+            if (ok) lut_search_radius = atoi(value);
         }
         else if (arg[0] == '-') {
             std::cerr << "unknown option: " << arg << std::endl;

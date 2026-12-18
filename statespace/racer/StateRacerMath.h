@@ -65,7 +65,12 @@ protected:
     StateRacer minimums, maximums;
     StateRacer scale, shift;
 
-    const float EDGE_WALK_SCALE = 0.1f;
+    // Collision samples per unit of arc length.  At 0.1 the check tested one point per ten units,
+    // which stepped clean over any wall thinner than that: three edges of a completed lap passed
+    // this test and were found blocked by a dense re-check.  One sample per unit matches the 2D
+    // plug-ins and costs almost nothing, because edgePath integrates the same total duration
+    // however many points it is asked for: only the pixel lookups scale.
+    const float EDGE_WALK_SCALE = 1.0f;
 
     MapRacer* map = nullptr;
     ModelRacer* model = nullptr;
@@ -98,12 +103,20 @@ protected:
 
     ModelRacerEdgeCost* lut = nullptr;
 
-    // How far edgeCostObj() looks for a populated cell, in cells.  0 means exact-cell only, which
-    // is the original behaviour and the default: widening the search raises the hit rate against a
-    // table that is only ~0.4% occupied, but the entry it returns describes a transition ending up
-    // to radius*0.2 units from the displacement asked for, so the stored velocity and heading stop
-    // corresponding exactly to the stored position.  Measured: widening it does NOT make the racer
-    // scenario reach its goal, because that is blocked elsewhere (see findNearestPopulated).
+    // How far edgeCostObj() looks for a populated cell, in cells.  0 is exact-cell only, which is
+    // what the table was originally queried with and misses about 99 times in 100, because the
+    // table is a union of one-dimensional trajectory curves through a two-dimensional grid and is
+    // only a few percent occupied.
+    //
+    // Widening it used to be unsound: the entry returned describes a transition ending up to
+    // radius cells from the displacement asked for, and the node was recorded at the displacement
+    // asked for, so a wider search bought reach by making every node a bigger lie.  That is no
+    // longer the case.  edgeCost now stores the node where the returned transition actually ends,
+    // so a cell that is near rather than exact costs only a sample that landed somewhere other
+    // than where it was aimed, which is ordinary for a kinodynamic planner and not an error.
+    //
+    // The default is set by the scenario; 8 is what main.cpp uses, measured to cut draws per
+    // accepted sample from about 3000 to about 200 and to be what lets the track be lapped at all.
     int lut_search_radius = 0;
 
     StateRacerMathVis vis;

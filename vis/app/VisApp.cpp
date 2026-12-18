@@ -43,6 +43,20 @@ const uint32_t COLOR_SELECTION = visRGBA(80, 255, 160, 255);
 const uint32_t COLOR_START = visRGBA(90, 255, 110, 255);
 const uint32_t COLOR_GOAL = visRGBA(255, 210, 60, 255);
 
+// Which image pixel a plot coordinate falls in.  Pixel i spans origin + step*i to
+// origin + step*(i+1), so with a negative step that interval is the other way round and rounding
+// down lands one pixel past the one the planner would have read.
+int pixelIndex(double value, double origin, double step) {
+    int index = -1;
+    if (step > 0) {
+        index = (int)floor((value - origin) / step);
+    }
+    else if (step < 0) {
+        index = (int)ceil((value - origin) / step) - 1;
+    }
+    return index;
+}
+
 void crossMark(VisGeometry& out, float x, float y, float size, uint32_t color) {
     out.segment(x - size, y, x + size, y, color);
     out.segment(x, y - size, x, y + size, color);
@@ -64,6 +78,9 @@ bool VisApp::load(const std::string& filename, std::string* error) {
 
     deriveTopology();
     deriveRanges();
+
+    run_lines.clear();
+    ext->describeRun(data, run_lines);
 
     selected = -1;
     hovered = -1;
@@ -740,8 +757,8 @@ void VisApp::uiSelection() {
         double origin_y = data.metaNumber("map_origin_y", 0);
         double step_x = data.metaNumber("map_step_x", 1);
         double step_y = data.metaNumber("map_step_y", 1);
-        int col = step_x != 0 ? (int)floor((node.x - origin_x) / step_x) : -1;
-        int row = step_y != 0 ? (int)floor((node.y - origin_y) / step_y) : -1;
+        int col = pixelIndex(node.x, origin_x, step_x);
+        int row = pixelIndex(node.y, origin_y, step_y);
         if (col >= 0 && col < data.map_width && row >= 0 && row < data.map_height) {
             size_t at = ((size_t)row * data.map_width + col) * 4;
             int r = data.map_rgba[at];
@@ -768,7 +785,7 @@ void VisApp::uiSelection() {
 }
 
 void VisApp::uiRun() {
-    if (!ImGui::CollapsingHeader("Run")) {
+    if (!ImGui::CollapsingHeader("Run", ImGuiTreeNodeFlags_DefaultOpen)) {
         return;
     }
 
@@ -787,12 +804,8 @@ void VisApp::uiRun() {
     ImGui::Text("cost range: %.4g to %.4g", cost_low, cost_high);
     ImGui::Text("max depth: %d", depth_high);
 
-    if (ext != nullptr) {
-        std::vector<std::string> lines;
-        ext->describeRun(data, lines);
-        for (size_t i = 0; i < lines.size(); i++) {
-            ImGui::TextUnformatted(lines[i].c_str());
-        }
+    for (size_t i = 0; i < run_lines.size(); i++) {
+        ImGui::TextUnformatted(run_lines[i].c_str());
     }
 
     ImGui::Separator();

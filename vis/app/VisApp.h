@@ -104,6 +104,10 @@ private:
     std::vector<int32_t> child_count;
     std::vector<unsigned char> on_path;
 
+    // The extension's run summary walks the whole graph, and the graph never changes, so it is
+    // computed once rather than on every frame of the panel.
+    std::vector<std::string> run_lines;
+
     double cost_low = 0;
     double cost_high = 1;
     std::vector<float> field_low;

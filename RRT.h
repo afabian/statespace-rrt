@@ -44,6 +44,15 @@ const int SAMPLE_ATTEMPTS_MAX_DEFAULT = 100000;
 //                                                       be written, because the engine inserts
 //                                                       *b_updated, not *b
 //
+//   Rewiring imposes one further requirement, and it is not visible from any single call: the
+//   engine changes a node's parent without revisiting that node's state.  A plug-in whose state is
+//   fully given by the sample, which is every one here except racer, is unaffected, because the
+//   same state is reachable from whichever parent is cheapest.  A plug-in that derives part of the
+//   state from the edge that reached it -- racer takes its speed and heading from the transition
+//   -- has no valid rewiring at all: once the parent changes, the stored speed and heading
+//   describe an arrival the new edge does not produce, and every edge leaving the node is framed
+//   on it.  Such a plug-in must be configured with rewiring off.
+//
 //   Map
 //     void getBounds(State* minimums, State* maximums)  maximums are exclusive
 //     void resetVis()

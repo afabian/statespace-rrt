@@ -95,7 +95,7 @@ void StateRacerMath::measureReachableExtents() {
     const int COARSE_V = 6, COARSE_A = 4, COARSE_S = 8;
     const float MARGIN = 1.15f;
 
-    float lateral_reach = 0;
+    double lateral_reach = 0;
     const float dt = T_MAX / T_STEPS;
 
     for (int vstep = 0; vstep <= COARSE_V; vstep++) {
@@ -114,7 +114,7 @@ void StateRacerMath::measureReachableExtents() {
                     sim.run(dt);
                     StateRacer reached;
                     sim.getState(&reached);
-                    float lateral = fabsf(reached.x);
+                    double lateral = fabs(reached.x);
                     if (lateral > lateral_reach) {
                         lateral_reach = lateral;
                     }
@@ -201,23 +201,34 @@ bool StateRacerMath::pointInObstacle(StateRacer *point) {
 
 bool StateRacerMath::edgeInObstacle(StateRacer *source, StateRacer *dest) {
 
-    if (source == dest) return false;
-
-    int dist = max(2, int(hypotf(dest->x - source->x, dest->y - source->y) * EDGE_WALK_SCALE));
-    StateRacer* points = (StateRacer*)malloc(sizeof(StateRacer) * dist);
-    bool path_found = edgePath(source, dest, points, dist);
-
-    if (!path_found) return true;
-
     bool found = false;
-    for (int i=0; i<dist; i++) {
-        if (pointInObstacle(&points[i])) {
-            found = true;
-            break;
+
+    if (source != dest) {
+        // An edge the model cannot produce counts as blocked, which is what refuses it.
+        ModelRacerEdgeCost* obj = edgeCostObj(source, dest);
+        found = obj == nullptr;
+
+        if (!found) {
+            // Sampled along how far the car travels, not along the straight line between the
+            // endpoints.  A tightly curved transition can come back almost to where it started,
+            // so the chord understates the path by an unbounded factor, and the check was
+            // stepping over whatever the arc went through on the way round.  Travel is bounded
+            // above by the duration times the faster of the two end speeds, since the model
+            // accelerates monotonically between them under constant controls.
+            double travel = obj->cost * max((double)source->v, (double)obj->vf);
+            int dist = max(2, int(travel * EDGE_WALK_SCALE));
+
+            // A vector rather than malloc: the early return on an unsolvable edge leaked the
+            // buffer, which is the common case here, since most queries find no transition at all.
+            std::vector<StateRacer> points((size_t)dist);
+            found = !edgePath(source, dest, points.data(), dist);
+            for (int i = 0; i < dist && !found; i++) {
+                if (pointInObstacle(&points[(size_t)i])) {
+                    found = true;
+                }
+            }
         }
     }
-
-    free(points);
 
     return found;
 }
@@ -253,11 +264,12 @@ ModelRacerEdgeCost* StateRacerMath::edgeCostObj(StateRacer *source, StateRacer *
 // shipped scenario, none of the 1001 nodes built had an exact-cell edge to the goal even though
 // 538 of them were inside the goal distance threshold.
 //
-// Widening the search was tried as a fix for that and measured not to work: with a radius of 16
-// cells the racer scenario still reported no path, because the nearest populated cell to a goal
-// query sits 100 to 199 cells away (20 to 40 units), not 16.  The goal lies behind the start line,
-// and the model has no reverse, so nothing in the table ends up behind where it began.  Covering
-// that distance would need a 201x201 cell scan per query on a path called millions of times.
+// Widening the search does not by itself connect the goal.  The goal lies behind the start line
+// and the model has no reverse, so nothing in the table ends up behind where it began: the nearest
+// populated cell to a goal query from a node near the start sits 100 to 199 cells away, and
+// covering that would need a 201x201 scan per query on a path called millions of times.  What
+// widening it does do is let the tree get round the circuit and approach the goal from in front,
+// after which the goal query is short and an ordinary radius answers it.
 //
 // The search stays within one velocity slice: neighbouring slices describe a differently moving
 // car, not a nearby endpoint.
@@ -301,6 +313,18 @@ float StateRacerMath::edgeCost(StateRacer *source, StateRacer *dest, StateRacer 
             // in that case, we check to see if there's an existing state and set of controls that will to our current position, but not velocity and heading
             // if we find we, we reset our new sample's velocity and heading to what we end up with after reaching that state.
             *dest_updated = *dest;
+            // Where the stored transition ends, not where the sample asked.  The table answers a
+            // query with the nearest populated cell, so those differ, and taking the requested
+            // position recorded the car at a place the controls do not reach: the arc the
+            // collision check walks ended somewhere else, and every edge leaving the node was
+            // framed on a position and heading the car was never in.
+            //
+            // The car's frame has yf along its heading and xf across it, and heading 0 is +y, so
+            // forward is (sin h, cos h) and right is (cos h, -sin h).
+            double forward_x = sin(source->h);
+            double forward_y = cos(source->h);
+            dest_updated->x = source->x + obj->xf * forward_y + obj->yf * forward_x;
+            dest_updated->y = source->y - obj->xf * forward_x + obj->yf * forward_y;
             dest_updated->v = obj->vf;
             // hf is the heading the model ended on having started from h = 0, so it is relative to
             // whatever the car was already pointing: the absolute result is source->h + hf.  This
@@ -379,7 +403,11 @@ StateRacer StateRacerMath::getRandomState() {
 void StateRacerMath::generateSliceRange(int v0_lo, int v0_hi) {
     const float dt = T_MAX / T_STEPS;
     for (int vstep = 0; vstep < V_STEPS; vstep++) {
-        float vi = V_MAX * vstep / V_STEPS;
+        // The half step puts each sampled velocity at the centre of the bin it lands in rather
+        // than its lower edge.  A query anywhere in the bin is answered with this transition, so
+        // the worst mismatch between the velocity asked about and the one simulated is half a bin
+        // either way instead of a whole bin below.
+        float vi = V_MAX * (vstep + 0.5f) / V_STEPS;
         int slice = int(vi / V_MAX * float(LUT_V_RES));
         if (slice >= v0_lo && slice < v0_hi) {
         for (int astep = 0; astep <= A_STEPS; astep++) {
@@ -393,10 +421,15 @@ void StateRacerMath::generateSliceRange(int v0_lo, int v0_hi) {
                 sim.setInitialState(vi);
                 sim.setControls(gas, brake, steering);
                 for (int tstep = 0; tstep < T_STEPS; tstep++) {
-                    float t = T_MAX * tstep / T_STEPS;
                     sim.run(dt);
                     StateRacer final;
                     sim.getState(&final);
+                    // After the step, not before: t is the time at which the state just read was
+                    // reached.  Reading it first recorded every entry one step short, which made
+                    // edgePath simulate less than the transition it was describing, and made the
+                    // first step of every sweep record a duration of zero, which is the sentinel
+                    // for an empty cell.
+                    float t = T_MAX * (tstep + 1) / T_STEPS;
                     // final.x is lateral and final.y forward: the model starts at h = 0 and so
                     // drives along +y.
                     int idx = lutindex(vi, final.x, final.y);
@@ -413,6 +446,8 @@ void StateRacerMath::generateSliceRange(int v0_lo, int v0_hi) {
                             cost->dt = t;
                             cost->vf = final.v;
                             cost->hf = final.h;
+                            cost->xf = final.x;
+                            cost->yf = final.y;
                             cost->cost = t; // cost function is time
                         }
 

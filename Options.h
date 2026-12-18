@@ -25,6 +25,7 @@ public:
     float goalThresholdOr(float fallback) const { return goal_threshold_pct >= 0 ? goal_threshold_pct : fallback; }
     bool debugOutputOr(bool fallback) const { return no_output ? false : fallback; }
     int visEdgeSamplesOr(int fallback) const { return vis_edge_samples >= 2 ? vis_edge_samples : fallback; }
+    int lutSearchRadiusOr(int fallback) const { return lut_search_radius >= 0 ? lut_search_radius : fallback; }
 
     // Where this scenario's viewer file goes, or empty for no export.  --vis-out names a file when
     // one scenario is running and a directory when several are, since a single path cannot hold
@@ -40,6 +41,7 @@ public:
     float goal_threshold_pct = -1;
     std::string vis_out = "";
     int vis_edge_samples = -1;
+    int lut_search_radius = -1;
     bool no_output = false;
     bool help = false;
 

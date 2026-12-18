@@ -169,6 +169,7 @@ void main_racer(const Options& opt) {
     // cannot fill a finer grid contiguously, so gaps open inside the reachable set.
     state_math.setRes(20, 75, 600);
     state_math.setSteps(20, 40, 80, 250);
+    state_math.setLutSearchRadius(opt.lutSearchRadiusOr(8));
     state_math.setThreads(opt.threadsOr(1));
     state_math.setModel(&model);
     state_math.setVis("output/racer/math/");
@@ -179,7 +180,13 @@ void main_racer(const Options& opt) {
     rrt.setGoalState(&goal, opt.goalThresholdOr(10));
     rrt.configureSampling(opt.samplesOr(1000), false);
     rrt.configureThreads(opt.threadsOr(1));
-    rrt.configureRewiring(opt.rewirePassesOr(2) > 0, 5, opt.rewirePassesOr(2));
+    // Rewiring is off, and has to be: racer's speed and heading come from the transition that
+    // reached a node, and rewiring replaces that transition without recomputing them.  Measured
+    // over 6000 samples with it on, single edges turned up to 597 degrees against a model ceiling
+    // of 229, and the arc from a node's parent ended up to 312 units per second of travel away
+    // from the node itself.  With it off both sit exactly at their physical bounds, the tree
+    // reaches further round the circuit, and the run is faster.
+    rrt.configureRewiring(opt.rewirePassesOr(0) > 0, 5, opt.rewirePassesOr(0));
     rrt.configureDebugOutput(opt.debugOutputOr(true), opt.debugOutputOr(true), "output/racer/rrt/");
     rrt.run();
     cout << "Racer: Final path cost: " << rrt.getGoalCost() << ", nodes: " << rrt.getNodeCount() << endl;
