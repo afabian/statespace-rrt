@@ -1,4 +1,5 @@
 #include "StateRacerMath.h"
+#include "status.h"
 #include "utils.h"
 #include <cmath>
 #include <iostream>
@@ -149,6 +150,10 @@ void StateRacerMath::generateStateTransitionLUT() {
     delete [] lut;
     lut = new ModelRacerEdgeCost[LUT_V_RES * LUT_X_RES * LUT_Y_RES]{0};
 
+    // Counted in control sweeps rather than velocity slices: with as few as twenty slices, and
+    // threads taking a range each, a per-slice count would jump in visible steps.
+    status_phase("transition table", (long)V_STEPS * (A_STEPS + 1));
+
     // The sweeps are driven by integer counters so their endpoints are exact.  Accumulating a float
     // step and testing `< 1` made the accel axis stop at 0.95, so the table held full braking but
     // never full throttle, and made the steering axis run 81 passes instead of 80 ending on
@@ -181,6 +186,7 @@ void StateRacerMath::generateStateTransitionLUT() {
     }
 
     if (lut_clipped_samples > 0) {
+        status_clear();
         std::cout << "LUT: " << lut_clipped_samples
                   << " simulated endpoints fell outside the measured extents and were discarded"
                   << std::endl;
@@ -411,6 +417,7 @@ void StateRacerMath::generateSliceRange(int v0_lo, int v0_hi) {
         int slice = int(vi / V_MAX * float(LUT_V_RES));
         if (slice >= v0_lo && slice < v0_hi) {
         for (int astep = 0; astep <= A_STEPS; astep++) {
+            status_advance(1);
             float accel = -1.0f + 2.0f * astep / A_STEPS;
             float gas = accel > 0 ? accel : 0;
             float brake = accel < 0 ? -accel : 0;

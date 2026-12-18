@@ -44,6 +44,8 @@ add_executable(main
         RRT.h
         utils.cpp
         utils.h
+        status.cpp
+        status.h
         Options.cpp
         Options.h
         vis/RRTVisFile.cpp
@@ -161,6 +163,7 @@ add_executable(main_rrtgraphtest
         RRTGraph.tpp
         RRTGraph.h
         main_rrtgraphtest.cpp
+        status.cpp
         statespace/2d/Map2DVis.cpp
         statespace/2d/Map2D.cpp
         statespace/2d/Map2D.h
@@ -194,6 +197,7 @@ add_executable(unit_tests
         tests/test_2d.cpp
         tests/test_3d.cpp
         utils.cpp
+        status.cpp
         statespace/2d/State2D.cpp
         statespace/2d/State2DMath.cpp
         statespace/2d/State2DElevationMath.cpp

@@ -1,4 +1,5 @@
 #include "RRT.h"
+#include "status.h"
 #include "utils.h"
 
 #include <cfloat>
@@ -91,6 +92,7 @@ template<class State, class StateMath, class Map>
 void RRT<State, StateMath, Map>::noteAbandonedSample() {
     int abandoned = abandoned_samples.fetch_add(1) + 1;
     if (abandoned == 1) {
+        status_clear();
         std::cerr << "Warning: gave up on a sample after " << sample_attempts_max
                   << " attempts.  Either no start state was set, the map admits no clear"
                   << " edge, or the current best solution leaves almost nothing acceptable."
@@ -214,7 +216,12 @@ void RRT<State, StateMath, Map>::runSamplingParallel() {
         graph.relinkLiveNodes();
         connectGoalForNewSlots(first_new_slot);
 
+        // Once a round, on the main thread with the workers joined, so the detail callback reads a
+        // tree nothing is modifying.
+        status_advance(this_round);
+
         if (graph.poolExhausted()) {
+            status_clear();
             std::cerr << "Out of graph storage space!  Increase RRTGRAPH_MAX_NODE_COUNT."
                       << std::endl;
             done = sampling_passes;

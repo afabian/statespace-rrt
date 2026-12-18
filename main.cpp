@@ -1,5 +1,6 @@
 #include "RRT.h"
 #include "Options.h"
+#include "status.h"
 #include "utils.h"
 
 #include "vis/VisExport.h"
@@ -211,27 +212,41 @@ int main(int argc, char* argv[]) {
         return 0;
     }
 
+    status_enable(!opt.no_status);
+
     srand(opt.seedOr(1));
 
     auto start = high_resolution_clock::now();
 
     if (opt.wants("2d_walls")) {
+        status_begin("2d_walls");
         main_2d_walls(opt);
+        status_finish();
     }
     if (opt.wants("2d_field")) {
+        status_begin("2d_field");
         main_2d_field(opt);
+        status_finish();
     }
     if (opt.wants("2d_elevation")) {
+        status_begin("2d_elevation");
         main_2d_elevation(opt);
+        status_finish();
     }
     if (opt.wants("3d")) {
+        status_begin("3d");
         main_3d(opt);
+        status_finish();
     }
     if (opt.wants("floater")) {
+        status_begin("floater");
         main_floater(opt);
+        status_finish();
     }
     if (opt.wants("racer")) {
+        status_begin("racer");
         main_racer(opt);
+        status_finish();
     }
 
     auto finish = high_resolution_clock::now();

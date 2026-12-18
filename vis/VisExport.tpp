@@ -2,6 +2,7 @@
 #define VISEXPORT_TPP
 
 #include "VisPng.h"
+#include "../status.h"
 
 #include <cmath>
 #include <iostream>
@@ -69,7 +70,12 @@ bool visExport(RRT<State, StateMath, Map>* rrt, StateMath* state_math,
         out.parent = parent == id_of.end() ? -1 : parent->second;
     }
 
+    // Edge geometry is the slow part of an export: a state space that integrates a model runs its
+    // solver once per edge, which at a few hundred thousand of them is worth reporting.
+    status_phase("viewer file", (long)ordered.size());
+
     for (size_t i = 0; i < ordered.size(); i++) {
+        status_advance(1);
         if (data.nodes[i].parent >= 0) {
             VisEdge edge;
             edge.node = (int32_t)i;
@@ -121,7 +127,9 @@ bool visExport(RRT<State, StateMath, Map>* rrt, StateMath* state_math,
     data.setMetaNumber("exported_edges", (double)data.edges.size());
     data.setMetaNumber("path_length", (double)data.path.size());
 
-    return data.save(options.path, error);
+    bool saved = data.save(options.path, error);
+    status_finish();
+    return saved;
 }
 
 #endif

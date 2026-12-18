@@ -43,6 +43,7 @@ public:
     int vis_edge_samples = -1;
     int lut_search_radius = -1;
     bool no_output = false;
+    bool no_status = false;
     bool help = false;
 
 };

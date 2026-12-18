@@ -1,5 +1,7 @@
 cmake-build-debug
 cmake-build-release
+# build/ is the usual one; build-asan, build-tsan and the like are the sanitiser variants.
+build-*/
 output
 .idea
 .vscode

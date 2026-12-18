@@ -52,6 +52,8 @@ void Options::printUsage(const char* program) const {
         << "                      A file when one scenario runs, a directory when several do\n"
         << "  --vis-edge-samples N  points per exported edge, for state spaces whose transitions\n"
         << "                      are curves; 2 draws every edge as a straight chord\n"
+        << "  --no-status         do not draw the progress line.  It is drawn only when stderr\n"
+        << "                      is a terminal, so a redirected run never has one anyway\n"
         << "  --lut-search-radius N  racer only: how far, in table cells, a transition lookup\n"
         << "                      looks for a populated cell.  0 is exact-cell only\n"
         << "  --help              this message\n";
@@ -69,6 +71,9 @@ bool Options::parse(int argc, char* argv[]) {
         }
         else if (strcmp(arg, "--no-output") == 0) {
             no_output = true;
+        }
+        else if (strcmp(arg, "--no-status") == 0) {
+            no_status = true;
         }
         else if (strcmp(arg, "--samples") == 0) {
             ok = takeValue(argc, argv, &i, arg, &value);

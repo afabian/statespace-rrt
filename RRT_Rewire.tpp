@@ -1,4 +1,5 @@
 #include "RRT.h"
+#include "status.h"
 #include "state_math_optional.h"
 
 #include <cmath>
@@ -57,6 +58,7 @@ void RRT<State, StateMath, Map>::rewireAll() {
     build_child_index();
     for (Node<State>* node = graph.first(); node != nullptr; node = node->next) {
         rewireNode(node);
+        status_advance(1);
     }
     rewireNode(&goal);
 }
