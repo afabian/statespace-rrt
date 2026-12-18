@@ -32,10 +32,11 @@ int mkpath(const char* dir, mode_t mode) {
 }
 
 namespace {
-    // Read without synchronisation on purpose: it only changes between phases, while every thread
-    // that reads it is joined, so there is no window where one thread sees a stale value while
-    // another is sampling.
-    bool rrt_random_parallel = false;
+    // Atomic rather than a plain bool.  It is only written while every worker is joined, so in
+    // practice no thread could observe a torn or stale value, but a plain bool written by one
+    // thread and read by others is still a data race by the letter of the memory model, and that
+    // is not a thing to leave resting on an invariant a later change could break.
+    std::atomic<bool> rrt_random_parallel(false);
     unsigned int rrt_random_base_seed = 1;
     std::atomic<unsigned int> rrt_random_next_thread(0);
 
@@ -47,16 +48,16 @@ namespace {
 void rrt_random_begin_parallel_phase(unsigned int base_seed) {
     rrt_random_base_seed = base_seed;
     rrt_random_next_thread.store(0);
-    rrt_random_parallel = true;
+    rrt_random_parallel.store(true, std::memory_order_relaxed);
 }
 
 void rrt_random_end_parallel_phase() {
-    rrt_random_parallel = false;
+    rrt_random_parallel.store(false, std::memory_order_relaxed);
 }
 
 int rrt_random() {
     int value = 0;
-    if (rrt_random_parallel) {
+    if (rrt_random_parallel.load(std::memory_order_relaxed)) {
         if (rrt_random_state == 0) {
             // Seeded on first use by each thread.  The ordinal keeps the sequences apart; which
             // thread gets which ordinal is itself timing dependent, which is fine because a

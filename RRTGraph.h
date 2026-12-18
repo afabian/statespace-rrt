@@ -64,6 +64,7 @@ public:
     // picks a different parent.
     int slotCount();
     bool slotLive(int _index);
+    bool poolExhausted();
 
     std::string toString();
 
@@ -77,6 +78,7 @@ private:
 
     std::atomic<int> slots_claimed;
     std::atomic<int> nodes_size;
+    std::atomic<bool> pool_exhausted;
 
     Node<State>* node_first = nullptr;
     Node<State>* node_last = nullptr;

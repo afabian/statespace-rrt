@@ -81,13 +81,20 @@ void RRT<State,StateMath,Map>::addRandomSample() {
     }
 
     if (!suitable_found) {
-        int abandoned = abandoned_samples.fetch_add(1) + 1;
-        if (abandoned == 1) {
-            std::cerr << "Warning: gave up on a sample after " << sample_attempts_max
-                      << " attempts.  Either no start state was set, the map admits no clear"
-                      << " edge, or the current best solution leaves almost nothing acceptable."
-                      << std::endl;
-        }
+        noteAbandonedSample();
+    }
+}
+
+// Counts an abandoned sample and explains the first one.  Shared by both paths: the parallel one
+// previously counted silently, so a run that gave up on thousands of samples said nothing.
+template<class State, class StateMath, class Map>
+void RRT<State, StateMath, Map>::noteAbandonedSample() {
+    int abandoned = abandoned_samples.fetch_add(1) + 1;
+    if (abandoned == 1) {
+        std::cerr << "Warning: gave up on a sample after " << sample_attempts_max
+                  << " attempts.  Either no start state was set, the map admits no clear"
+                  << " edge, or the current best solution leaves almost nothing acceptable."
+                  << std::endl;
     }
 }
 
@@ -146,15 +153,19 @@ void RRT<State,StateMath,Map>::addRandomSampleConcurrent() {
             float cost = nearest->cost + edgecost;
             if ((cost < goal.cost || allow_costly_nodes) && cost < INFINITY) {
                 if (!state_math->edgeInObstacle(&nearest->state, &candidate)) {
-                    suitable_found = true;
-                    graph.addNodeConcurrent(&candidate_from_edge_calc, nearest, cost);
+                    // nullptr means the pool filled up.  Stop rather than retry: the limit is
+                    // reported once the workers have joined.
+                    suitable_found = graph.addNodeConcurrent(&candidate_from_edge_calc, nearest, cost) != nullptr;
+                    if (!suitable_found) {
+                        attempts = sample_attempts_max;
+                    }
                 }
             }
         }
     }
 
     if (!suitable_found) {
-        abandoned_samples.fetch_add(1);
+        noteAbandonedSample();
     }
 }
 
@@ -202,6 +213,12 @@ void RRT<State, StateMath, Map>::runSamplingParallel() {
 
         graph.relinkLiveNodes();
         connectGoalForNewSlots(first_new_slot);
+
+        if (graph.poolExhausted()) {
+            std::cerr << "Out of graph storage space!  Increase RRTGRAPH_MAX_NODE_COUNT."
+                      << std::endl;
+            done = sampling_passes;
+        }
 
         done += this_round;
         debugOutputSample(round);

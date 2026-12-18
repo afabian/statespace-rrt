@@ -100,6 +100,7 @@ private:
     void delete_high_cost_nodes(float cost_threshold);
     void rewireNode(Node<State>* target);
     void addRandomSampleConcurrent();
+    void noteAbandonedSample();
     void runSamplingParallel();
     void tryConnectGoal(Node<State>* newnode);
     void connectGoalForNewSlots(int from_slot);

@@ -5,7 +5,7 @@
 #include <iostream>
 
 template<class State>
-RRTGraph<State>::RRTGraph() : slots_claimed(0), nodes_size(0) {
+RRTGraph<State>::RRTGraph() : slots_claimed(0), nodes_size(0), pool_exhausted(false) {
     // Every slot is constructed up front rather than on first use, because a thread claiming a
     // slot concurrently cannot also grow the container.  The pool was already reserved at this
     // size, so this costs one default construction per slot and no extra memory.
@@ -19,12 +19,18 @@ RRTGraph<State>::RRTGraph() : slots_claimed(0), nodes_size(0) {
 // Claims the next slot and fills it.  The increment is atomic so several threads can claim
 // without colliding; the publish at the end is a release, pairing with the acquire in slotLive(),
 // so a reader that sees the slot published also sees everything written into it.
+// Returns nullptr when the pool is full rather than exiting, because this runs on worker threads:
+// calling exit() from one while its siblings are still writing nodes, allocating and using
+// iostreams tears down static objects underneath them, which is undefined however quiet it looks.
+// The caller reports it instead, from the main thread, once the workers have joined.
 template<class State>
 Node<State>* RRTGraph<State>::claimSlot(State *_state, Node<State> *_parent, float _cost) {
     int index = slots_claimed.fetch_add(1, std::memory_order_relaxed);
     if (index >= RRTGRAPH_MAX_NODE_COUNT) {
-        std::cerr << "Out of graph storage space!  Increase RRTGRAPH_MAX_NODE_COUNT." << std::endl;
-        exit(1);
+        // Every thread that overshoots leaves slots_claimed above the limit, which is why
+        // slotCount() clamps: a reader must never index past the end of the pool.
+        pool_exhausted.store(true, std::memory_order_relaxed);
+        return nullptr;
     }
 
     Node<State>& added = nodes[index];
@@ -37,14 +43,18 @@ Node<State>* RRTGraph<State>::claimSlot(State *_state, Node<State> *_parent, flo
     added.sibling_next = nullptr;
     added.deleted = false;
 
-    nodes_size.fetch_add(1, std::memory_order_relaxed);
     slot_published[index].store(true, std::memory_order_release);
+    nodes_size.fetch_add(1, std::memory_order_relaxed);
     return &added;
 }
 
 template<class State>
 Node<State> *RRTGraph<State>::addNode(State *_state, Node<State> *_parent, float _cost) {
     Node<State>* added = claimSlot(_state, _parent, _cost);
+    if (added == nullptr) {
+        std::cerr << "Out of graph storage space!  Increase RRTGRAPH_MAX_NODE_COUNT." << std::endl;
+        exit(1);
+    }
     // Linking is serial-only; a concurrent caller uses addNodeConcurrent and relinks later.
     added->prev = node_last;
     if (node_first == nullptr) {
@@ -132,8 +142,14 @@ Node<State> *RRTGraph<State>::atIndex(int _index) {
 }
 
 template<class State>
+// Clamped: threads that overshot the pool left slots_claimed above the limit, and a reader
+// indexing that far would run off the end of both the node pool and the published flags.
+//
+// The load is relaxed because it synchronises nothing on its own: what makes a node's fields
+// visible is the release on slot_published paired with the acquire in slotLive().
 int RRTGraph<State>::slotCount() {
-    return slots_claimed.load(std::memory_order_acquire);
+    int claimed = slots_claimed.load(std::memory_order_relaxed);
+    return claimed > RRTGRAPH_MAX_NODE_COUNT ? RRTGRAPH_MAX_NODE_COUNT : claimed;
 }
 
 template<class State>
@@ -158,6 +174,13 @@ Node<State> *RRTGraph<State>::first() {
     return node_first;
 }
 
+template <class State>
+bool RRTGraph<State>::poolExhausted() {
+    return pool_exhausted.load(std::memory_order_relaxed);
+}
+
+// Meaningful between rounds.  During a concurrent phase a slot is published before it is counted,
+// so this can briefly lag a slot walk by one node per thread.
 template <class State>
 int RRTGraph<State>::size() {
     return nodes_size.load(std::memory_order_relaxed);
