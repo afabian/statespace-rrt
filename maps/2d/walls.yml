@@ -1,0 +1,23 @@
+# A 2D run across a map of thick walls.  Cost is uniform per unit of length.
+name: 2d_walls
+statespace: 2d
+map: walls.png
+
+start:
+  x: 50
+  y: 1075
+goal:
+  x: 1375
+  y: 75
+
+engine:
+  samples: 5001
+  goal_threshold_pct: 1
+  goal_bias_pct: 5
+  allow_costly_nodes: false
+  rewire_passes: 10
+  rewire_neighborhood_pct: 5
+
+# Cost per unit of length, which for the plain 2D space is the whole cost model.
+math:
+  cost_scale: 1

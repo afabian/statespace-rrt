@@ -1,0 +1,28 @@
+# A one-dimensional double integrator plotted against time: the horizontal axis is seconds, not a
+# second position, so an obstacle is a window in time the floater may not be in.
+name: floater
+statespace: floater
+map: floater.png
+
+start:
+  t: 50
+  y: 550
+  vy: 0
+goal:
+  t: 950
+  y: 50
+  vy: 0
+
+engine:
+  samples: 20001
+  goal_threshold_pct: 10
+  goal_bias_pct: 0
+  allow_costly_nodes: false
+  rewire_passes: 2
+  rewire_neighborhood_pct: 5
+
+math:
+  max_velocity: 20
+  max_accel: 1
+  # Scales the acceleration chart the map is read against.
+  accel_scale: 300

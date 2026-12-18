@@ -1,0 +1,23 @@
+# The same 2D space, but the map is read as terrain height rather than as obstacles, so travelling
+# across a slope costs more than travelling along one.
+name: 2d_elevation
+statespace: 2d_elevation
+map: elevation.png
+
+start:
+  x: 50
+  y: 50
+goal:
+  x: 550
+  y: 550
+
+engine:
+  samples: 10001
+  goal_threshold_pct: 1
+  goal_bias_pct: 5
+  allow_costly_nodes: false
+  rewire_passes: 10
+  rewire_neighborhood_pct: 5
+
+math:
+  cost_scale: 1000

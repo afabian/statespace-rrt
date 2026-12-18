@@ -1,0 +1,31 @@
+# A 3D run through a box of axis-aligned obstacles.  This is the one state space the interactive
+# viewer cannot show, so it still writes its own HTML scene per frame.
+name: 3d
+statespace: 3d
+map: test1.txt
+
+start:
+  x: 5
+  y: 5
+  z: 5
+goal:
+  x: 95
+  y: 95
+  z: 95
+
+engine:
+  samples: 20001
+  goal_threshold_pct: 5
+  goal_bias_pct: 0
+  # The only scenario that keeps costly nodes: without them the 3D tree prunes itself into a
+  # corner before it finds a way through.
+  allow_costly_nodes: true
+  rewire_passes: 10
+  rewire_neighborhood_pct: 25
+
+math:
+  cost_scale: 1
+
+render:
+  width: 640
+  height: 480

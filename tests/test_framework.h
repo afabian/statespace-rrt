@@ -3,6 +3,7 @@
 
 #include <cmath>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 // Deliberately tiny: this project has no CI and no package manager, so the test harness has to
@@ -35,6 +36,22 @@ int test_run_all(int argc, char** argv);
 
 #define TEST_LOCATION (std::string(__FILE__) + ":" + std::to_string(__LINE__))
 
+// CHECK_EQ reports the values it compared, which means turning them into text.  std::to_string
+// covers the arithmetic types and nothing else, so a comparison of two strings would not compile
+// without these.  Anything with no overload here reports as a placeholder rather than failing the
+// build, because a test should be able to compare a type whose printing nobody has bothered with.
+inline std::string test_to_text(const std::string& value) { return "\"" + value + "\""; }
+inline std::string test_to_text(const char* value) {
+    return std::string("\"") + (value == nullptr ? "(null)" : value) + "\"";
+}
+inline std::string test_to_text(bool value) { return value ? "true" : "false"; }
+template <class T>
+typename std::enable_if<std::is_arithmetic<T>::value, std::string>::type
+test_to_text(T value) { return std::to_string(value); }
+template <class T>
+typename std::enable_if<!std::is_arithmetic<T>::value, std::string>::type
+test_to_text(const T&) { return "<value>"; }
+
 #define CHECK(cond)                                                                              \
     do {                                                                                         \
         if (!(cond)) {                                                                           \
@@ -55,8 +72,8 @@ int test_run_all(int argc, char** argv);
         auto expected_value = (expected);                                                        \
         if (!(actual_value == expected_value)) {                                                 \
             test_report_failure(TEST_LOCATION + ": " #actual " == " #expected " failed: got " +  \
-                                std::to_string(actual_value) + ", expected " +                   \
-                                std::to_string(expected_value));                                 \
+                                test_to_text(actual_value) + ", expected " +                    \
+                                test_to_text(expected_value));                                   \
         }                                                                                        \
     } while (0)
 

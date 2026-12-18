@@ -46,6 +46,8 @@ add_executable(main
         utils.h
         status.cpp
         status.h
+        Scenario.cpp
+        Scenario.h
         Options.cpp
         Options.h
         vis/RRTVisFile.cpp
@@ -193,8 +195,10 @@ add_executable(unit_tests
         tests/test_rrt_engine.cpp
         tests/test_2d.cpp
         tests/test_3d.cpp
+        tests/test_scenario.cpp
         utils.cpp
         status.cpp
+        Scenario.cpp
         statespace/2d/State2D.cpp
         statespace/2d/State2DMath.cpp
         statespace/2d/State2DElevationMath.cpp

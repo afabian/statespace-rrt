@@ -1,0 +1,53 @@
+# A car on a circuit, with a transition table built by sweeping the vehicle model.  The finish is
+# forty units behind the start line, so reaching it means a full lap.
+name: racer
+statespace: racer
+map: lagunaseca.png
+
+start:
+  x: 350
+  y: 35
+  v: 0
+  h: -1.5707963
+goal:
+  x: 390
+  y: 35
+  v: 0
+  h: -1.5707963
+
+engine:
+  samples: 1000
+  goal_threshold_pct: 10
+  goal_bias_pct: 0
+  allow_costly_nodes: false
+  # Rewiring has to stay off.  The car's speed and heading come from the transition that reached a
+  # node, and rewiring replaces that transition without recomputing them, so every edge leaving the
+  # node ends up framed on an arrival the new edge does not produce.
+  rewire_passes: 0
+  rewire_neighborhood_pct: 5
+
+model:
+  gas_strength: 150
+  brake_strength: 30
+  steering_strength: 2
+  steering_friction: 0.1
+  air_strength: 0.0012
+  dt_internal: 0.001
+
+table:
+  v_max: 60
+  t_max: 2
+  # Velocity slices, then lateral and forward cell counts.  The table spans only the region the car
+  # can actually reach, so these give roughly 0.2-unit cells on both axes.  Finer was measured to
+  # be worse: the control sweep cannot fill a finer grid contiguously, so gaps open inside the
+  # reachable set.
+  v_res: 20
+  lateral_res: 75
+  forward_res: 600
+  v_steps: 20
+  a_steps: 40
+  s_steps: 80
+  t_steps: 250
+  # How far a lookup looks for a populated cell.  Nought is exact-cell only and misses about 99
+  # times in 100; 8 is what makes the circuit lappable at all.
+  search_radius: 8

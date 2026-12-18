@@ -1,0 +1,48 @@
+# The same circuit and car, stopping a quarter of the way round at the middle of the left-hand
+# section, so a test run finishes in a fraction of the samples a lap needs.
+#
+# The finish is the centre of the track at that height, and it sits at fraction 0.251 of a measured
+# full lap: the racing line of a completed 200000-sample run passes 0.6 units from it after 731 of
+# its 2912 units.  The heading is along the track there, which runs up and to the left.
+name: racer_short
+statespace: racer
+map: lagunaseca.png
+
+start:
+  x: 350
+  y: 35
+  v: 0
+  h: -1.5707963
+goal:
+  x: 78
+  y: 377
+  v: 0
+  h: -0.70
+
+engine:
+  samples: 20000
+  goal_threshold_pct: 10
+  goal_bias_pct: 0
+  allow_costly_nodes: false
+  rewire_passes: 0
+  rewire_neighborhood_pct: 5
+
+model:
+  gas_strength: 150
+  brake_strength: 30
+  steering_strength: 2
+  steering_friction: 0.1
+  air_strength: 0.0012
+  dt_internal: 0.001
+
+table:
+  v_max: 60
+  t_max: 2
+  v_res: 20
+  lateral_res: 75
+  forward_res: 600
+  v_steps: 20
+  a_steps: 40
+  s_steps: 80
+  t_steps: 250
+  search_radius: 8

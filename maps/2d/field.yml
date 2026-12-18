@@ -1,0 +1,22 @@
+# A 2D run across open ground scattered with obstacles.
+name: 2d_field
+statespace: 2d
+map: field.png
+
+start:
+  x: 50
+  y: 950
+goal:
+  x: 950
+  y: 50
+
+engine:
+  samples: 5001
+  goal_threshold_pct: 1
+  goal_bias_pct: 5
+  allow_costly_nodes: false
+  rewire_passes: 10
+  rewire_neighborhood_pct: 5
+
+math:
+  cost_scale: 10
