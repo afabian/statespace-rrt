@@ -174,7 +174,10 @@ void main_floater(const Options& opt) {
     write_vis_file(&rrt, &state_math, opt, "floater", "maps/floater/floater.png", 0, 0, 1, 1, 12);
 }
 
-void main_racer(const Options& opt) {
+// Both racer scenarios, which differ only in where the finish is and what they are called.  The
+// car, the table and the track are the same, so sharing them keeps the two from drifting apart:
+// a change to the model would otherwise have to be made twice and verified twice.
+void run_racer(const Options& opt, const char* scenario, StateRacer goal, int default_samples) {
     MapRacer map("maps/racer/lagunaseca.png");
     ModelRacer model(150, 30, 2, 0.1, 0.0012, 0.001);
     StateRacerMath state_math;
@@ -188,14 +191,13 @@ void main_racer(const Options& opt) {
     state_math.setLutSearchRadius(opt.lutSearchRadiusOr(8));
     state_math.setThreads(opt.threadsOr(1));
     state_math.setModel(&model);
-    state_math.setVis("output/racer/math/");
+    state_math.setVis(std::string("output/") + scenario + "/math/");
     state_math.setMap(&map);
     RRT<StateRacer,StateRacerMath> rrt(&state_math);
     StateRacer start{350, 35, 0, -M_PI_2};
-    StateRacer goal(390, 35, 0, -M_PI_2);
     rrt.setStartState(&start);
     rrt.setGoalState(&goal, opt.goalThresholdOr(10));
-    rrt.configureSampling(opt.samplesOr(1000), false);
+    rrt.configureSampling(opt.samplesOr(default_samples), false);
     rrt.configureThreads(opt.threadsOr(1));
     // Rewiring is off, and has to be: racer's speed and heading come from the transition that
     // reached a node, and rewiring replaces that transition without recomputing them.  Measured
@@ -205,7 +207,8 @@ void main_racer(const Options& opt) {
     // reaches further round the circuit, and the run is faster.
     rrt.configureRewiring(opt.rewirePassesOr(0) > 0, 5, opt.rewirePassesOr(0));
     rrt.run();
-    cout << "Racer: Final path cost: " << rrt.getGoalCost() << ", nodes: " << rrt.getNodeCount() << endl;
+    cout << scenario << ": Final path cost: " << rrt.getGoalCost()
+         << ", nodes: " << rrt.getNodeCount() << endl;
     // The racer map reads +y up while the image stores rows top-down, so the vertical step is
     // negative and the origin sits on the last row.  getBounds reports the image height.
     StateRacer map_min, map_max;
@@ -213,8 +216,22 @@ void main_racer(const Options& opt) {
     float bound_x = 0;
     float bound_y = 0;
     VisTraits<StateRacer>::plane(map_max, &bound_x, &bound_y);
-    write_vis_file(&rrt, &state_math, opt, "racer", "maps/racer/lagunaseca.png",
+    write_vis_file(&rrt, &state_math, opt, scenario, "maps/racer/lagunaseca.png",
                    0, bound_y, 1, -1, 12);
+}
+
+// The finish is forty units behind the start line, so reaching it means a full lap of the circuit.
+void main_racer(const Options& opt) {
+    run_racer(opt, "racer", StateRacer(390, 35, 0, -M_PI_2), 1000);
+}
+
+// The same circuit stopping a quarter of the way round, at the middle of the left-hand section, so
+// a test run finishes in a fraction of the samples a lap needs.  The position is taken from the
+// centre of the track at that height, and it sits at fraction 0.251 of a measured full lap: the
+// racing line of a completed 200000-sample run passes 0.6 units from it after 731 of its 2912
+// units.  The heading is along the track there, which runs up and to the left.
+void main_racer_short(const Options& opt) {
+    run_racer(opt, "racer_short", StateRacer(78, 377, 0, -0.70), 20000);
 }
 
 int main(int argc, char* argv[]) {
@@ -261,6 +278,11 @@ int main(int argc, char* argv[]) {
     if (opt.wants("racer")) {
         status_begin("racer");
         main_racer(opt);
+        status_finish();
+    }
+    if (opt.wants("racer_short")) {
+        status_begin("racer_short");
+        main_racer_short(opt);
         status_finish();
     }
 

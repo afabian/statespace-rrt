@@ -5,8 +5,9 @@
 #include <iostream>
 
 namespace {
-    const char* SCENARIOS[] = {"2d_walls", "2d_field", "2d_elevation", "3d", "floater", "racer"};
-    const int SCENARIO_COUNT = 6;
+    const char* SCENARIOS[] = {"2d_walls", "2d_field", "2d_elevation", "3d", "floater",
+                               "racer", "racer_short"};
+    const int SCENARIO_COUNT = 7;
 
     bool knownScenario(const char* name) {
         bool known = false;
@@ -37,6 +38,7 @@ void Options::printUsage(const char* program) const {
     std::cout
         << "usage: " << program << " [scenario] [options]\n\n"
         << "  scenario   one of: 2d_walls 2d_field 2d_elevation 3d floater racer\n"
+        << "             racer_short stops a quarter of the way round racer's circuit\n"
         << "             omit to run every scenario in turn\n\n"
         << "  --samples N         sampling passes, overriding the scenario's own figure\n"
         << "  --rewire-passes N   rewiring passes; 0 disables rewiring\n"

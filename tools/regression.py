@@ -30,7 +30,9 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BASELINE = os.path.join(REPO, "tools", "regression_baseline.json")
 
 # Ordered fastest first so a failure usually surfaces early.
-SCENARIOS = ["2d_field", "2d_walls", "2d_elevation", "floater", "racer", "3d"]
+# racer_short is the only racer entry that proves anything: plain racer never reaches its goal
+# at its default sample count, so its cost and node count would match almost any behaviour.
+SCENARIOS = ["2d_field", "2d_walls", "2d_elevation", "racer_short", "floater", "racer", "3d"]
 QUICK = ["2d_walls", "2d_field", "2d_elevation"]
 
 RESULT_RE = re.compile(r"Final path cost:\s*([-\w.]+),\s*nodes:\s*(\d+)")

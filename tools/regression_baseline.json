@@ -29,6 +29,11 @@
       "cost": "inf",
       "nodes": 1001,
       "seconds": 19.6
+    },
+    "racer_short": {
+      "cost": "56.872",
+      "nodes": 19996,
+      "seconds": 46.2
     }
   }
 }
