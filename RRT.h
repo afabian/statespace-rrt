@@ -88,6 +88,11 @@ public:
     // Head of the node list, for walking the tree from outside the engine: tests use it to check
     // invariants, and an external renderer would use it instead of the addVis* push API.
     Node<State>* firstNode();
+    Node<State>* startNode();
+    // The goal is not one of the graph's nodes.  It lives in the engine so a run that never
+    // reached it still records the closest attempt, which means anything walking the tree has to
+    // be handed it separately.
+    Node<State>* goalNode();
     void printFinalPath(std::ostream& out);
     void rewireAll();
 

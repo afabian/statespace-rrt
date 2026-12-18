@@ -24,6 +24,12 @@ public:
     float goalBiasOr(float fallback) const { return goal_bias_pct >= 0 ? goal_bias_pct : fallback; }
     float goalThresholdOr(float fallback) const { return goal_threshold_pct >= 0 ? goal_threshold_pct : fallback; }
     bool debugOutputOr(bool fallback) const { return no_output ? false : fallback; }
+    int visEdgeSamplesOr(int fallback) const { return vis_edge_samples >= 2 ? vis_edge_samples : fallback; }
+
+    // Where this scenario's viewer file goes, or empty for no export.  --vis-out names a file when
+    // one scenario is running and a directory when several are, since a single path cannot hold
+    // six runs.  Returns the resolved path for the named scenario.
+    std::string visPathFor(const char* name) const;
 
     std::string scenario = "";
     int samples = -1;
@@ -32,6 +38,8 @@ public:
     int seed = -1;
     float goal_bias_pct = -1;
     float goal_threshold_pct = -1;
+    std::string vis_out = "";
+    int vis_edge_samples = -1;
     bool no_output = false;
     bool help = false;
 

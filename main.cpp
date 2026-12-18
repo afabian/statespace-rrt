@@ -1,5 +1,11 @@
 #include "RRT.h"
 #include "Options.h"
+#include "utils.h"
+
+#include "vis/VisExport.h"
+#include "statespace/2d/State2DVisTraits.h"
+#include "statespace/floater/StateFloaterVisTraits.h"
+#include "statespace/racer/StateRacerVisTraits.h"
 
 #include "statespace/2d/State2D.h"
 #include "statespace/2d/State2DMath.h"
@@ -26,6 +32,43 @@
 using namespace std;
 using namespace std::chrono;
 
+// Writes the run out for the interactive viewer, if the caller asked for one.  Each scenario
+// supplies its own map image and the affine that lines the image up with the plot, because only
+// the scenario knows which way up its map is: 2D and floater index image rows top-down, racer
+// flips them.
+template <class State, class StateMath, class Map>
+void write_vis_file(RRT<State, StateMath, Map>* rrt, StateMath* state_math, const Options& opt,
+                    const char* scenario, const std::string& map_png,
+                    float origin_x, float origin_y, float step_x, float step_y,
+                    int edge_samples) {
+    std::string path = opt.visPathFor(scenario);
+    if (!path.empty()) {
+        // mkpath makes every component a directory, so it gets the parent rather than the file.
+        size_t slash = path.find_last_of('/');
+        if (slash != std::string::npos && slash > 0) {
+            mkpath(path.substr(0, slash).c_str(), 0755);
+        }
+
+        VisExportOptions options;
+        options.path = path;
+        options.scenario = scenario;
+        options.map_png = map_png;
+        options.map_origin_x = origin_x;
+        options.map_origin_y = origin_y;
+        options.map_step_x = step_x;
+        options.map_step_y = step_y;
+        options.edge_samples = opt.visEdgeSamplesOr(edge_samples);
+
+        std::string error = "";
+        if (visExport(rrt, state_math, options, &error)) {
+            cout << "  viewer file: " << path << endl;
+        }
+        else {
+            cerr << "  viewer file failed: " << error << endl;
+        }
+    }
+}
+
 void main_2d_walls(const Options& opt) {
     Map2D map("maps/2d/walls.png");
     State2DMath state_math(1);
@@ -41,6 +84,7 @@ void main_2d_walls(const Options& opt) {
     rrt.configureDebugOutput(opt.debugOutputOr(true), opt.debugOutputOr(true), "output/2d/walls/");
     rrt.run();
     cout << "2d Walls: Final path cost: " << rrt.getGoalCost() << ", nodes: " << rrt.getNodeCount() << endl;
+    write_vis_file(&rrt, &state_math, opt, "2d_walls", "maps/2d/walls.png", 0, 0, 1, 1, 2);
 }
 
 void main_2d_field(const Options& opt) {
@@ -58,6 +102,7 @@ void main_2d_field(const Options& opt) {
     rrt.configureDebugOutput(opt.debugOutputOr(true), opt.debugOutputOr(true), "output/2d/field/");
     rrt.run();
     cout << "2D Field: Final path cost: " << rrt.getGoalCost() << ", nodes: " << rrt.getNodeCount() << endl;
+    write_vis_file(&rrt, &state_math, opt, "2d_field", "maps/2d/field.png", 0, 0, 1, 1, 2);
 }
 
 void main_2d_elevation(const Options& opt) {
@@ -75,6 +120,7 @@ void main_2d_elevation(const Options& opt) {
     rrt.configureDebugOutput(opt.debugOutputOr(true), opt.debugOutputOr(true), "output/2d/elevation/");
     rrt.run();
     cout << "2D Elevation: Final path cost: " << rrt.getGoalCost() << ", nodes: " << rrt.getNodeCount() << endl;
+    write_vis_file(&rrt, &state_math, opt, "2d_elevation", "maps/2d/elevation.png", 0, 0, 1, 1, 2);
 }
 
 void main_3d(const Options& opt) {
@@ -107,6 +153,7 @@ void main_floater(const Options& opt) {
     rrt.configureDebugOutput(opt.debugOutputOr(true), opt.debugOutputOr(true), "output/floater/");
     rrt.run();
     cout << "Floater: Final path cost: " << rrt.getGoalCost() << ", nodes: " << rrt.getNodeCount() << endl;
+    write_vis_file(&rrt, &state_math, opt, "floater", "maps/floater/floater.png", 0, 0, 1, 1, 12);
 }
 
 void main_racer(const Options& opt) {
@@ -136,6 +183,15 @@ void main_racer(const Options& opt) {
     rrt.configureDebugOutput(opt.debugOutputOr(true), opt.debugOutputOr(true), "output/racer/rrt/");
     rrt.run();
     cout << "Racer: Final path cost: " << rrt.getGoalCost() << ", nodes: " << rrt.getNodeCount() << endl;
+    // The racer map reads +y up while the image stores rows top-down, so the vertical step is
+    // negative and the origin sits on the last row.  getBounds reports the image height.
+    StateRacer map_min, map_max;
+    map.getBounds(&map_min, &map_max);
+    float bound_x = 0;
+    float bound_y = 0;
+    VisTraits<StateRacer>::plane(map_max, &bound_x, &bound_y);
+    write_vis_file(&rrt, &state_math, opt, "racer", "maps/racer/lagunaseca.png",
+                   0, bound_y, 1, -1, 12);
 }
 
 int main(int argc, char* argv[]) {

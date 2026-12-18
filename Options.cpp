@@ -48,6 +48,10 @@ void Options::printUsage(const char* program) const {
         << "  --goal-threshold PCT  how close to the goal counts as reaching it, as a percent\n"
         << "                      of the map diagonal\n"
         << "  --no-output         skip the PNG and video writing\n"
+        << "  --vis-out PATH      also write a .rrtvis file for the interactive viewer.\n"
+        << "                      A file when one scenario runs, a directory when several do\n"
+        << "  --vis-edge-samples N  points per exported edge, for state spaces whose transitions\n"
+        << "                      are curves; 2 draws every edge as a straight chord\n"
         << "  --help              this message\n";
 }
 
@@ -88,6 +92,14 @@ bool Options::parse(int argc, char* argv[]) {
             ok = takeValue(argc, argv, &i, arg, &value);
             if (ok) goal_threshold_pct = (float)atof(value);
         }
+        else if (strcmp(arg, "--vis-out") == 0) {
+            ok = takeValue(argc, argv, &i, arg, &value);
+            if (ok) vis_out = value;
+        }
+        else if (strcmp(arg, "--vis-edge-samples") == 0) {
+            ok = takeValue(argc, argv, &i, arg, &value);
+            if (ok) vis_edge_samples = atoi(value);
+        }
         else if (arg[0] == '-') {
             std::cerr << "unknown option: " << arg << std::endl;
             ok = false;
@@ -118,4 +130,18 @@ bool Options::parse(int argc, char* argv[]) {
 // With no scenario named, every scenario runs, which is what a bare invocation has always done.
 bool Options::wants(const char* name) const {
     return scenario.empty() || scenario == name;
+}
+
+std::string Options::visPathFor(const char* name) const {
+    std::string path = vis_out;
+    if (!path.empty() && scenario.empty()) {
+        // Several runs are about to share this argument, so treat it as a directory even if the
+        // caller did not end it with a separator.
+        if (path[path.size() - 1] != '/') {
+            path += '/';
+        }
+        path += name;
+        path += ".rrtvis";
+    }
+    return path;
 }

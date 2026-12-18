@@ -83,6 +83,16 @@ Node<State>* RRT<State, StateMath, Map>::firstNode() {
 }
 
 template<class State, class StateMath, class Map>
+Node<State>* RRT<State, StateMath, Map>::startNode() {
+    return start;
+}
+
+template<class State, class StateMath, class Map>
+Node<State>* RRT<State, StateMath, Map>::goalNode() {
+    return &goal;
+}
+
+template<class State, class StateMath, class Map>
 float RRT<State, StateMath, Map>::getGoalCost() {
     return goal.cost;
 }
