@@ -16,9 +16,9 @@
       "seconds": 5.3
     },
     "3d": {
-      "cost": "256.263",
+      "cost": "257.829",
       "nodes": 20002,
-      "seconds": 369.8
+      "seconds": 276.7
     },
     "floater": {
       "cost": "4.24633",

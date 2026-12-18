@@ -32,9 +32,19 @@ const int SAMPLE_ATTEMPTS_MAX_DEFAULT = 100000;
 //     State  getRandomState()
 //     double distance(State* a, State* b)               metric used for goal proximity
 //     double approx_distance(State* a, State* b)        cheap metric used to filter rewire
-//                                                       candidates; must agree in scale with
-//                                                       distance(), since both are compared
-//                                                       against thresholds derived from it
+//                                                       candidates against a threshold derived
+//                                                       from distance().  It may over-estimate,
+//                                                       which only costs solution quality by
+//                                                       skipping candidates that would have
+//                                                       qualified; it must not under-estimate by
+//                                                       so much that it admits most of the tree,
+//                                                       because each admitted candidate then pays
+//                                                       for a full edge walk.  2D returns
+//                                                       Manhattan against a Euclidean threshold
+//                                                       and so over-estimates by up to root two:
+//                                                       making it exact was measured to improve
+//                                                       the three 2D costs by 0.1 to 0.8 percent
+//                                                       and to cost five times the runtime.
 //     bool   edgeInObstacle(State* a, State* b)
 //     float  edgeCost(State* a, State* b, State* b_updated = nullptr)
 //                                                       must be non-negative: pruning and

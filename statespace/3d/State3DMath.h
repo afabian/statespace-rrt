@@ -37,7 +37,12 @@ protected:
 
     float cost_scale = 1;
 
-    const float EDGE_WALK_SCALE = 1.0f;
+    // A segment is parallel to a pair of box faces below this much travel along that axis, and
+    // the slab test has to handle that case rather than divide by it.
+    const double SEGMENT_PARALLEL_EPSILON = 1e-12;
+
+    bool insideBorder(State3D* point);
+    bool segmentHitsBox(State3D* pointA, State3D* pointB, const Map3DObject& box);
 
     Map3D* map = nullptr;
 };

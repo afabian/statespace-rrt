@@ -41,16 +41,66 @@ bool State3DMath::pointInObstacle(State3D *point) {
     return false;
 }
 
-bool State3DMath::edgeInObstacle(State3D *pointA, State3D *pointB) {
-    State3D diff(pointB->x - pointA->x, pointB->y - pointA->y, pointB->z - pointA->z);
-    float step = EDGE_WALK_SCALE / sqrtf(diff.x*diff.x + diff.y*diff.y + diff.z*diff.z);
-    for (float progress = 0; progress < 1; progress += step) {
-        State3D point(pointA->x + diff.x * progress, pointA->y + diff.y * progress, pointA->z + diff.z * progress);
-        if (pointInObstacle(&point)) {
-            return true;
+// Whether the point is within the map border.  Matches pointCost's test; a point exactly on the
+// border counts as inside, as it always has.
+bool State3DMath::insideBorder(State3D *point) {
+    return point->x >= map->border.bound_lower.x && point->x <= map->border.bound_upper.x
+        && point->y >= map->border.bound_lower.y && point->y <= map->border.bound_upper.y
+        && point->z >= map->border.bound_lower.z && point->z <= map->border.bound_upper.z;
+}
+
+// Exact segment versus axis-aligned box, by the slab method: clip the segment's parameter range
+// against each pair of faces in turn and see whether anything survives.  Touching a face is not a
+// hit, which is the same strict-interior convention pointInObstacle uses.
+bool State3DMath::segmentHitsBox(State3D *pointA, State3D *pointB, const Map3DObject& box) {
+    double from[3] = { pointA->x, pointA->y, pointA->z };
+    double along[3] = { pointB->x - pointA->x, pointB->y - pointA->y, pointB->z - pointA->z };
+    double lower[3] = { box.bound_lower.x, box.bound_lower.y, box.bound_lower.z };
+    double upper[3] = { box.bound_upper.x, box.bound_upper.y, box.bound_upper.z };
+
+    // enter and exit only ever move towards each other, so once an axis has ruled the segment out
+    // no later axis can rule it back in and the loop needs no early exit.
+    double enter = 0.0;
+    double exit = 1.0;
+    for (int axis = 0; axis < 3; axis++) {
+        if (fabs(along[axis]) < SEGMENT_PARALLEL_EPSILON) {
+            // Parallel to these two faces: either all of the segment lies between them or none.
+            if (from[axis] <= lower[axis] || from[axis] >= upper[axis]) {
+                enter = 1.0;
+                exit = 0.0;
+            }
+        }
+        else {
+            double first = (lower[axis] - from[axis]) / along[axis];
+            double second = (upper[axis] - from[axis]) / along[axis];
+            if (first > second) {
+                double swap = first;
+                first = second;
+                second = swap;
+            }
+            if (first > enter) enter = first;
+            if (second < exit) exit = second;
         }
     }
-    return false;
+
+    return exit > enter;
+}
+
+// Exact rather than sampled.  The obstacles are axis-aligned boxes, so a segment either passes
+// through one or it does not, and asking directly is cheaper than walking the edge as well as
+// being immune to the step size.
+//
+// The walk this replaces tested one point per unit of length, so it missed any excursion shorter
+// than that.  On the pinned 20001-sample run two of the final path's fourteen edges passed 0.48 and
+// 0.33 units through an obstacle and were reported clear: both clipped a corner where two faces
+// meet, between consecutive samples.
+bool State3DMath::edgeInObstacle(State3D *pointA, State3D *pointB) {
+    // The border is convex, so a segment with both ends inside it is inside it everywhere.
+    bool blocked = !insideBorder(pointA) || !insideBorder(pointB);
+    for (int i = 0; i < map->object_count && !blocked; i++) {
+        blocked = segmentHitsBox(pointA, pointB, map->objects[i]);
+    }
+    return blocked;
 }
 
 /////////////////////////////////////////  COST CALCULATIONS  ////////////////////////////////////////////
@@ -69,20 +119,17 @@ float State3DMath::pointCost(State3D *point) {
     return cost;
 }
 
+// Length when the edge is clear and infinite when it is not, which is what the sampled version
+// computed: every clear point cost exactly 1, so the mean was 1 and the result was the length.
+// Sharing edgeInObstacle's exact test keeps the two from disagreeing, which they would have done
+// as soon as one of them became exact.
 float State3DMath::edgeCost(State3D *pointA, State3D *pointB, State3D *pointB_updated) {
-    float sum = 0;
-    State3D diff(pointB->x - pointA->x, pointB->y - pointA->y, pointB->z - pointA->z);
-    int iterations = 0;
-    float length = sqrtf(diff.x*diff.x + diff.y*diff.y + diff.z*diff.z);
-    for (float progress = 0; progress < 1; progress += EDGE_WALK_SCALE / length) {
-        State3D point(pointA->x + diff.x * progress, pointA->y + diff.y * progress, pointA->z + diff.z * progress);
-        sum += pointCost(&point);
-        iterations++;
-    }
     if (pointB_updated != nullptr) {
         *pointB_updated = *pointB;
     }
-    return iterations == 0 ? 0 : sum / iterations * length;
+    State3D diff(pointB->x - pointA->x, pointB->y - pointA->y, pointB->z - pointA->z);
+    float length = sqrtf(diff.x*diff.x + diff.y*diff.y + diff.z*diff.z);
+    return edgeInObstacle(pointA, pointB) ? INFINITY : length;
 }
 
 ///////////////////////////////////////  DISTANCE CALCULATIONS  //////////////////////////////////////////
