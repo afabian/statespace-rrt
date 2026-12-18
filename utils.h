@@ -6,6 +6,18 @@
 
 int mkpath(const char* file_path, mode_t mode);
 
+// Random source for sample generation.  Outside a parallel phase this is plain rand(), so a
+// single-threaded run stays reproducible and matches what the scenarios have always produced.
+// Inside one it switches to a generator per thread, because rand() shares one state across
+// threads: calling it concurrently is neither safe nor reproducible.  Returns the same range as
+// rand(), so callers scaling by RAND_MAX need no change.
+//
+// Parallel runs are deliberately not reproducible: threads race to add nodes, so the tree depends
+// on timing no matter how the random numbers are drawn.
+void rrt_random_begin_parallel_phase(unsigned int base_seed);
+void rrt_random_end_parallel_phase();
+int rrt_random();
+
 inline int min(int a, int b) { return (a < b) ? a : b; }
 inline float min(float a, float b) { return (a < b) ? a : b; }
 inline double min(double a, double b) { return (a < b) ? a : b; }

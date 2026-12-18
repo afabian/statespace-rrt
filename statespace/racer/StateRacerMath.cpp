@@ -1,4 +1,5 @@
 #include "StateRacerMath.h"
+#include "utils.h"
 #include <cmath>
 #include <iostream>
 
@@ -6,7 +7,16 @@ using namespace std;
 
 ///////////////////////////////////////////////  SETUP  //////////////////////////////////////////////////
 
-StateRacerMath::StateRacerMath() { }
+StateRacerMath::StateRacerMath() : lut_clipped_samples(0) { }
+
+void StateRacerMath::setThreads(int _threads) {
+    thread_count = _threads < 1 ? 1 : _threads;
+}
+
+ModelRacer& StateRacerMath::threadModel() {
+    thread_local ModelRacer scratch = *model;
+    return scratch;
+}
 
 void StateRacerMath::setMax(float _V_MAX, float _T_MAX) {
     V_MAX = _V_MAX;
@@ -96,13 +106,14 @@ void StateRacerMath::measureReachableExtents() {
             float brake = accel < 0 ? -accel : 0;
             for (int sstep = 0; sstep <= COARSE_S; sstep++) {
                 float steering = -1.0f + 2.0f * sstep / COARSE_S;
-                model->reset();
-                model->setInitialState(vi);
-                model->setControls(gas, brake, steering);
+                ModelRacer& sim = threadModel();
+                sim.reset();
+                sim.setInitialState(vi);
+                sim.setControls(gas, brake, steering);
                 for (int tstep = 0; tstep < T_STEPS; tstep++) {
-                    model->run(dt);
+                    sim.run(dt);
                     StateRacer reached;
-                    model->getState(&reached);
+                    sim.getState(&reached);
                     float lateral = fabsf(reached.x);
                     if (lateral > lateral_reach) {
                         lateral_reach = lateral;
@@ -149,46 +160,23 @@ void StateRacerMath::generateStateTransitionLUT() {
     // so V_MAX itself would index one past the last slice.  Each vi is the lower edge of its bin,
     // which means a query anywhere in a bin gets the transition computed for that bin's slowest
     // speed.
-    const float dt = T_MAX / T_STEPS;
-    for (int vstep = 0; vstep < V_STEPS; vstep++) {
-        float vi = V_MAX * vstep / V_STEPS;
-        for (int astep = 0; astep <= A_STEPS; astep++) {
-            float accel = -1.0f + 2.0f * astep / A_STEPS;
-            float gas = accel > 0 ? accel : 0;
-            float brake = accel < 0 ? -accel : 0;
-            for (int sstep = 0; sstep <= S_STEPS; sstep++) {
-                float steering = -1.0f + 2.0f * sstep / S_STEPS;
-                model->reset();
-                model->setInitialState(vi);
-                model->setControls(gas, brake, steering);
-                for (int tstep = 0; tstep < T_STEPS; tstep++) {
-                    float t = T_MAX * tstep / T_STEPS;
-                    model->run(dt);
-                    StateRacer final;
-                    model->getState(&final);
-                    // final.x is lateral and final.y forward: the model starts at h = 0 and so
-                    // drives along +y.
-                    int idx = lutindex(vi, final.x, final.y);
-                    if (idx == -1) {
-                        lut_clipped_samples++;
-                    }
-                    else {
-                        ModelRacerEdgeCost *cost = &lut[idx];
-                        // multiple points can end up rounding to the same LUT index.  In that case keep the one with the lowest cost.
-                        if (cost->cost == 0 || cost->cost > t) {
-                            cost->brake = brake;
-                            cost->gas = gas;
-                            cost->steering = steering;
-                            cost->dt = t;
-                            cost->vf = final.v;
-                            cost->hf = final.h;
-                            cost->cost = t; // cost function is time
-                        }
-
-                        // todo: figure out how to turn these points into outlines of solid sections, and paint in those sections
-                    }
-                }
+    // One range of velocity slices per thread.  A given starting velocity writes only into its own
+    // slice, so the ranges never touch the same cell and no synchronisation is needed beyond the
+    // clipped-sample counter.
+    if (thread_count <= 1) {
+        generateSliceRange(0, LUT_V_RES);
+    }
+    else {
+        std::vector<std::thread> workers;
+        for (int t = 0; t < thread_count; t++) {
+            int lo = LUT_V_RES * t / thread_count;
+            int hi = LUT_V_RES * (t + 1) / thread_count;
+            if (hi > lo) {
+                workers.push_back(std::thread([this, lo, hi]() { generateSliceRange(lo, hi); }));
             }
+        }
+        for (size_t t = 0; t < workers.size(); t++) {
+            workers[t].join();
         }
     }
 
@@ -328,13 +316,14 @@ float StateRacerMath::edgeCost(StateRacer *source, StateRacer *dest, StateRacer 
 bool StateRacerMath::edgePath(StateRacer *source, StateRacer *dest, StateRacer p[], int pointCount) {
     ModelRacerEdgeCost* obj = edgeCostObj(source, dest);
     if (obj) {
-        model->reset();
-        model->setInitialState(source);
-        model->setControls(obj->gas, obj->brake, obj->steering);
+        ModelRacer& sim = threadModel();
+        sim.reset();
+        sim.setInitialState(source);
+        sim.setControls(obj->gas, obj->brake, obj->steering);
         float dt = obj->cost / float(pointCount);
         for (int i = 0; i < pointCount; i++) {
-            model->run(dt);
-            model->getState(&p[i]);
+            sim.run(dt);
+            sim.getState(&p[i]);
         }
     }
     return obj != nullptr;
@@ -362,7 +351,7 @@ void StateRacerMath::setRandomStateConstraints(StateRacer _minimums, StateRacer 
     minimums = _minimums;
     maximums = _maximums;
     // scale and shift are optimized to make getRandomState() fast
-    // scale should always be divided by RAND_MAX to prepare for rand() being used as an input in getRandomState()
+    // scale should always be divided by RAND_MAX to prepare for rrt_random() being used as an input in getRandomState()
     scale.x = (maximums.x - minimums.x - 1) / RAND_MAX;
     scale.y = (maximums.y - minimums.y - 1) / RAND_MAX;
     scale.v = V_MAX  / RAND_MAX;
@@ -375,12 +364,63 @@ void StateRacerMath::setRandomStateConstraints(StateRacer _minimums, StateRacer 
 
 StateRacer StateRacerMath::getRandomState() {
     StateRacer output;
-    output.x = (double)rand() * scale.x + shift.x;
-    output.y = (double)rand() * scale.y + shift.y;
+    output.x = (double)rrt_random() * scale.x + shift.x;
+    output.y = (double)rrt_random() * scale.y + shift.y;
     // V and H aren't generated for the sample, because our algorithm here is to generate x-y samples and then if they can be connected to a node by any V/H settings, use those
-    //output.v = (double)rand() * scale.v + shift.v;
-    //output.h = (double)rand() * scale.h + shift.h;
+    //output.v = (double)rrt_random() * scale.v + shift.v;
+    //output.h = (double)rrt_random() * scale.h + shift.h;
     output.v = 0;
     output.h = 0;
     return output;
+}
+
+// Builds the slices in [v0_lo, v0_hi).  Called once on the calling thread when single-threaded, or
+// once per thread over disjoint ranges otherwise.
+void StateRacerMath::generateSliceRange(int v0_lo, int v0_hi) {
+    const float dt = T_MAX / T_STEPS;
+    for (int vstep = 0; vstep < V_STEPS; vstep++) {
+        float vi = V_MAX * vstep / V_STEPS;
+        int slice = int(vi / V_MAX * float(LUT_V_RES));
+        if (slice >= v0_lo && slice < v0_hi) {
+        for (int astep = 0; astep <= A_STEPS; astep++) {
+            float accel = -1.0f + 2.0f * astep / A_STEPS;
+            float gas = accel > 0 ? accel : 0;
+            float brake = accel < 0 ? -accel : 0;
+            for (int sstep = 0; sstep <= S_STEPS; sstep++) {
+                float steering = -1.0f + 2.0f * sstep / S_STEPS;
+                ModelRacer& sim = threadModel();
+                sim.reset();
+                sim.setInitialState(vi);
+                sim.setControls(gas, brake, steering);
+                for (int tstep = 0; tstep < T_STEPS; tstep++) {
+                    float t = T_MAX * tstep / T_STEPS;
+                    sim.run(dt);
+                    StateRacer final;
+                    sim.getState(&final);
+                    // final.x is lateral and final.y forward: the model starts at h = 0 and so
+                    // drives along +y.
+                    int idx = lutindex(vi, final.x, final.y);
+                    if (idx == -1) {
+                        lut_clipped_samples.fetch_add(1);
+                    }
+                    else {
+                        ModelRacerEdgeCost *cost = &lut[idx];
+                        // multiple points can end up rounding to the same LUT index.  In that case keep the one with the lowest cost.
+                        if (cost->cost == 0 || cost->cost > t) {
+                            cost->brake = brake;
+                            cost->gas = gas;
+                            cost->steering = steering;
+                            cost->dt = t;
+                            cost->vf = final.v;
+                            cost->hf = final.h;
+                            cost->cost = t; // cost function is time
+                        }
+
+                        // todo: figure out how to turn these points into outlines of solid sections, and paint in those sections
+                    }
+                }
+            }
+        }
+    }
+    }
 }

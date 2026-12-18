@@ -1,7 +1,7 @@
 #include "RRT.h"
 
 template<class State, class StateMath, class Map>
-RRT<State, StateMath, Map>::RRT(Map *_map, StateMath *_state_math) {
+RRT<State, StateMath, Map>::RRT(Map *_map, StateMath *_state_math) : abandoned_samples(0) {
     map = _map;
     state_math = _state_math;
     state_math->setMap(map);
@@ -26,9 +26,14 @@ void RRT<State, StateMath, Map>::run() {
 
     initRandomSamples();
 
-    for (int i=0; i<sampling_passes; i++) {
-        addRandomSample();
-        debugOutputSample(i);
+    if (thread_count > 1) {
+        runSamplingParallel();
+    }
+    else {
+        for (int i=0; i<sampling_passes; i++) {
+            addRandomSample();
+            debugOutputSample(i);
+        }
     }
 
     if (rewiring_enabled) {

@@ -1,4 +1,5 @@
 #include "StateFloaterMath.h"
+#include "utils.h"
 #include <cmath>
 #include <iostream>
 #include <vector>
@@ -174,8 +175,8 @@ void StateFloaterMath::setRandomStateConstraints(StateFloater _minimums, StateFl
 
 StateFloater StateFloaterMath::getRandomState() {
     StateFloater output;
-    output.t = (double)rand() * scale.t + shift.t;
-    output.y = (double)rand() * scale.y + shift.y;
-    output.vy = (double)rand() * scale.vy + shift.vy;
+    output.t = (double)rrt_random() * scale.t + shift.t;
+    output.y = (double)rrt_random() * scale.y + shift.y;
+    output.vy = (double)rrt_random() * scale.vy + shift.vy;
     return output;
 }

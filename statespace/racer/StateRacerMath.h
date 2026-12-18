@@ -7,6 +7,9 @@
 #include "ModelRacerEdgeCost.h"
 #include "StateRacerMathVis.h"
 #include <string>
+#include <atomic>
+#include <thread>
+#include <vector>
 
 // Racer is a top-down racing game solver, where the car can accelerate, brake, coast, go straight or left or right.
 
@@ -22,6 +25,9 @@ public:
     void setRes(int _LUT_V_RES, int _LUT_X_RES, int _LUT_Y_RES);
     void setSteps(int _V_STEPS, int _A_STEPS, int _S_STEPS, int _T_STEPS);
     void setLutSearchRadius(int _cells);
+    // Threads used to build the transition table, and a declaration that this plug-in's query
+    // methods may be called from that many threads at once.
+    void setThreads(int _threads);
 
     void setModel(ModelRacer* _model);
 
@@ -47,7 +53,13 @@ public:
 
 protected:
     void generateStateTransitionLUT();
+    void generateSliceRange(int v0_lo, int v0_hi);
     void measureReachableExtents();
+    // The model is scratch, not state: every use resets it first.  One copy per thread, so several
+    // threads can simulate at once without standing on each other.  Copied from the configured
+    // model on first use by each thread, which is safe because the configuration never changes
+    // after setModel.
+    ModelRacer& threadModel();
     ModelRacerEdgeCost* findNearestPopulated(float v0, float lateralf, float forwardf);
 
     StateRacer minimums, maximums;
@@ -71,7 +83,9 @@ protected:
 
     // Counts samples the main sweep still finds outside the measured extents, so clipping is
     // reported rather than silent.
-    long lut_clipped_samples = 0;
+    std::atomic<long> lut_clipped_samples;
+
+    int thread_count = 1;
 
     int LUT_V_RES = 100;
     int LUT_X_RES = 100;

@@ -6,6 +6,8 @@
 #include <cmath>
 #include <vector>
 #include <ostream>
+#include <atomic>
+#include <thread>
 
 const float GOAL_THRESHOLD_PCT_DEFAULT = 1.0f;
 const float NEIGHBORHOOD_THRESHOLD_PCT_DEFAULT = 1.0f;
@@ -63,6 +65,11 @@ public:
     void setGoalState(State* state, float _goal_threshold_pct);
     void configureSampling(int _passes, bool _allow_costly_nodes);
     void configureGoalBias(float _goal_bias_pct);
+    // 1 runs everything on the calling thread and is reproducible.  Above 1 shares sampling and
+    // any plug-in table building across that many threads, which is faster and NOT reproducible:
+    // threads race to add nodes, so the tree depends on timing.  A StateMath used with more than
+    // one thread must tolerate concurrent calls to its query methods.
+    void configureThreads(int _threads);
     void configureSampleAttemptLimit(int _attempts);
     int getAbandonedSampleCount();
     void configureRewiring(bool _enabled, float _neighborhood_threshold_pct, int _passes);
@@ -92,6 +99,10 @@ private:
     float calc_neighborhood_distance_threshold();
     void delete_high_cost_nodes(float cost_threshold);
     void rewireNode(Node<State>* target);
+    void addRandomSampleConcurrent();
+    void runSamplingParallel();
+    void tryConnectGoal(Node<State>* newnode);
+    void connectGoalForNewSlots(int from_slot);
     void build_child_index();
     void set_parent(Node<State>* child, Node<State>* parent);
     void apply_cost_delta(Node<State>* node, float cost_delta);
@@ -121,7 +132,9 @@ private:
     float goal_bias_pct = 0;
 
     int sample_attempts_max = SAMPLE_ATTEMPTS_MAX_DEFAULT;
-    int abandoned_samples = 0;
+    std::atomic<int> abandoned_samples;
+
+    int thread_count = 1;
 
     bool rewiring_enabled = false;
     float rewiring_neighbor_threshold_pct = NEIGHBORHOOD_THRESHOLD_PCT_DEFAULT;

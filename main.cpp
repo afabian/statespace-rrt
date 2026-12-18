@@ -35,6 +35,7 @@ void main_2d_walls(const Options& opt) {
     rrt.setStartState(&start);
     rrt.setGoalState(&goal, opt.goalThresholdOr(1));
     rrt.configureSampling(opt.samplesOr(5001), false);
+    rrt.configureThreads(opt.threadsOr(1));
     rrt.configureGoalBias(opt.goalBiasOr(5));
     rrt.configureRewiring(opt.rewirePassesOr(10) > 0, 5, opt.rewirePassesOr(10));
     rrt.configureDebugOutput(opt.debugOutputOr(true), opt.debugOutputOr(true), "output/2d/walls/");
@@ -51,6 +52,7 @@ void main_2d_field(const Options& opt) {
     rrt.setStartState(&start);
     rrt.setGoalState(&goal, opt.goalThresholdOr(1));
     rrt.configureSampling(opt.samplesOr(5001), false);
+    rrt.configureThreads(opt.threadsOr(1));
     rrt.configureGoalBias(opt.goalBiasOr(5));
     rrt.configureRewiring(opt.rewirePassesOr(10) > 0, 5, opt.rewirePassesOr(10));
     rrt.configureDebugOutput(opt.debugOutputOr(true), opt.debugOutputOr(true), "output/2d/field/");
@@ -67,6 +69,7 @@ void main_2d_elevation(const Options& opt) {
     rrt.setStartState(&start);
     rrt.setGoalState(&goal, opt.goalThresholdOr(1));
     rrt.configureSampling(opt.samplesOr(10001), false);
+    rrt.configureThreads(opt.threadsOr(1));
     rrt.configureGoalBias(opt.goalBiasOr(5));
     rrt.configureRewiring(opt.rewirePassesOr(10) > 0, 5, opt.rewirePassesOr(10));
     rrt.configureDebugOutput(opt.debugOutputOr(true), opt.debugOutputOr(true), "output/2d/elevation/");
@@ -83,6 +86,7 @@ void main_3d(const Options& opt) {
     rrt.setStartState(&start_3d);
     rrt.setGoalState(&goal_3d, opt.goalThresholdOr(5));
     rrt.configureSampling(opt.samplesOr(20001), true);
+    rrt.configureThreads(opt.threadsOr(1));
     rrt.configureRewiring(opt.rewirePassesOr(10) > 0, 25, opt.rewirePassesOr(10));
     rrt.configureDebugOutput(opt.debugOutputOr(true), opt.debugOutputOr(true), "output/3d/");
     rrt.run();
@@ -98,6 +102,7 @@ void main_floater(const Options& opt) {
     rrt.setStartState(&start);
     rrt.setGoalState(&goal, opt.goalThresholdOr(10));
     rrt.configureSampling(opt.samplesOr(20001), false);
+    rrt.configureThreads(opt.threadsOr(1));
     rrt.configureRewiring(opt.rewirePassesOr(2) > 0, 5, opt.rewirePassesOr(2));
     rrt.configureDebugOutput(opt.debugOutputOr(true), opt.debugOutputOr(true), "output/floater/");
     rrt.run();
@@ -117,6 +122,7 @@ void main_racer(const Options& opt) {
     // cannot fill a finer grid contiguously, so gaps open inside the reachable set.
     state_math.setRes(20, 75, 600);
     state_math.setSteps(20, 40, 80, 250);
+    state_math.setThreads(opt.threadsOr(1));
     state_math.setModel(&model);
     state_math.setVis("output/racer/math/");
     RRT<StateRacer,StateRacerMath,MapRacer> rrt(&map, &state_math);
@@ -125,6 +131,7 @@ void main_racer(const Options& opt) {
     rrt.setStartState(&start);
     rrt.setGoalState(&goal, opt.goalThresholdOr(10));
     rrt.configureSampling(opt.samplesOr(1000), false);
+    rrt.configureThreads(opt.threadsOr(1));
     rrt.configureRewiring(opt.rewirePassesOr(2) > 0, 5, opt.rewirePassesOr(2));
     rrt.configureDebugOutput(opt.debugOutputOr(true), opt.debugOutputOr(true), "output/racer/rrt/");
     rrt.run();

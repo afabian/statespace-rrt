@@ -1,4 +1,5 @@
 #include "State2DMathBase.h"
+#include "utils.h"
 
 #include <cmath>
 #include <cstdlib>
@@ -86,7 +87,7 @@ void State2DMathBase<Derived>::setRandomStateConstraints(State2D _minimums, Stat
     maximums = _maximums;
     // scale and shift are precomputed to make getRandomState() fast.  Dividing by RAND_MAX + 1
     // rather than RAND_MAX keeps the interval half-open, matching getBounds()'s exclusive
-    // maximum: rand() can return RAND_MAX, and a sample landing exactly on the maximum indexes
+    // maximum: rrt_random() can return RAND_MAX, and a sample landing exactly on the maximum indexes
     // one past the end of the map.  The + 1.0 must stay floating point; RAND_MAX + 1 overflows.
     scale.x = (maximums.x - minimums.x) / (RAND_MAX + 1.0);
     scale.y = (maximums.y - minimums.y) / (RAND_MAX + 1.0);
@@ -97,7 +98,7 @@ void State2DMathBase<Derived>::setRandomStateConstraints(State2D _minimums, Stat
 template <class Derived>
 State2D State2DMathBase<Derived>::getRandomState() {
     State2D output;
-    output.x = (double)rand() * scale.x + shift.x;
-    output.y = (double)rand() * scale.y + shift.y;
+    output.x = (double)rrt_random() * scale.x + shift.x;
+    output.y = (double)rrt_random() * scale.y + shift.y;
     return output;
 }

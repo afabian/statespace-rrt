@@ -4,6 +4,8 @@
 #include <cerrno>
 #include <string>
 #include <libgen.h>
+#include <atomic>
+#include <cstdlib>
 
 int mkpath(const char* dir, mode_t mode) {
     struct stat sb;
@@ -27,4 +29,51 @@ int mkpath(const char* dir, mode_t mode) {
     return mkdir(dir, mode);
 #endif
 
+}
+
+namespace {
+    // Read without synchronisation on purpose: it only changes between phases, while every thread
+    // that reads it is joined, so there is no window where one thread sees a stale value while
+    // another is sampling.
+    bool rrt_random_parallel = false;
+    unsigned int rrt_random_base_seed = 1;
+    std::atomic<unsigned int> rrt_random_next_thread(0);
+
+    // xorshift32: small, fast, and good enough for choosing sample positions.  One state per
+    // thread, so no two threads share a sequence.
+    thread_local unsigned int rrt_random_state = 0;
+}
+
+void rrt_random_begin_parallel_phase(unsigned int base_seed) {
+    rrt_random_base_seed = base_seed;
+    rrt_random_next_thread.store(0);
+    rrt_random_parallel = true;
+}
+
+void rrt_random_end_parallel_phase() {
+    rrt_random_parallel = false;
+}
+
+int rrt_random() {
+    int value = 0;
+    if (rrt_random_parallel) {
+        if (rrt_random_state == 0) {
+            // Seeded on first use by each thread.  The ordinal keeps the sequences apart; which
+            // thread gets which ordinal is itself timing dependent, which is fine because a
+            // parallel run is not reproducible regardless.
+            unsigned int ordinal = rrt_random_next_thread.fetch_add(1);
+            rrt_random_state = (rrt_random_base_seed + 1) * 2654435761u + ordinal * 40503u;
+            if (rrt_random_state == 0) {
+                rrt_random_state = 1;
+            }
+        }
+        rrt_random_state ^= rrt_random_state << 13;
+        rrt_random_state ^= rrt_random_state >> 17;
+        rrt_random_state ^= rrt_random_state << 5;
+        value = (int)(rrt_random_state & (unsigned int)RAND_MAX);
+    }
+    else {
+        value = rand();
+    }
+    return value;
 }

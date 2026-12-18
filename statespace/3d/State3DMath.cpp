@@ -1,4 +1,5 @@
 #include "State3DMath.h"
+#include "utils.h"
 #include <cmath>
 
 ///////////////////////////////////////////////  SETUP  //////////////////////////////////////////////////
@@ -110,8 +111,8 @@ void State3DMath::setRandomStateConstraints(State3D _minimums, State3D _maximums
 
 State3D State3DMath::getRandomState() {
     State3D output;
-    output.x = (double)rand() * scale.x + shift.x;
-    output.y = (double)rand() * scale.y + shift.y;
-    output.z = (double)rand() * scale.z + shift.z;
+    output.x = (double)rrt_random() * scale.x + shift.x;
+    output.y = (double)rrt_random() * scale.y + shift.y;
+    output.z = (double)rrt_random() * scale.z + shift.z;
     return output;
 }
