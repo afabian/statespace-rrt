@@ -6,8 +6,8 @@
 #include <iostream>
 #include <cstdlib>
 
-template<class State, class StateMath, class Map>
-void RRT<State, StateMath, Map>::configureSampling(int _passes, bool _allow_costly_nodes) {
+template<class State, class StateMath>
+void RRT<State, StateMath>::configureSampling(int _passes, bool _allow_costly_nodes) {
     sampling_passes = _passes;
     allow_costly_nodes = _allow_costly_nodes;
 }
@@ -16,19 +16,19 @@ void RRT<State, StateMath, Map>::configureSampling(int _passes, bool _allow_cost
 // deliberately rather than only when a uniform sample happens to land within
 // goal_distance_threshold.  0 disables it.  Values near 100 starve exploration and, once the
 // goal connection is already optimal, leave addRandomSample() with nothing it can accept.
-template<class State, class StateMath, class Map>
-void RRT<State, StateMath, Map>::configureGoalBias(float _goal_bias_pct) {
+template<class State, class StateMath>
+void RRT<State, StateMath>::configureGoalBias(float _goal_bias_pct) {
     goal_bias_pct = minmax(_goal_bias_pct, 0.0f, 100.0f);
 }
 
-template<class State, class StateMath, class Map>
-void RRT<State, StateMath, Map>::initRandomSamples() {
+template<class State, class StateMath>
+void RRT<State, StateMath>::initRandomSamples() {
     goal_distance_threshold = calc_goal_distance_threshold();
     neighborhood_distance_threshold = calc_neighborhood_distance_threshold();
 }
 
-template <class State, class StateMath, class Map>
-void RRT<State,StateMath,Map>::addRandomSample() {
+template <class State, class StateMath>
+void RRT<State,StateMath>::addRandomSample() {
     State candidate, candidate_from_edge_calc;
     Node<State>* nearest = nullptr;
     Node<State>* newnode = nullptr;
@@ -66,7 +66,7 @@ void RRT<State,StateMath,Map>::addRandomSample() {
                     // Gated because the buffer is only consumed by renderVis(), and is only
                     // cleared on the iterations that render.  Ungated, this built six strings
                     // per accepted sample and grew the buffer for the whole run.
-                    if (sampling_output_enabled) {
+                    if (progress_callback) {
                         addDebugText("New Node Orig: " + candidate.toString());
                         addDebugText("New Node Calc: " + candidate_from_edge_calc.toString());
                         addDebugText("Neighbor: " + nearest->state.toString());
@@ -88,8 +88,8 @@ void RRT<State,StateMath,Map>::addRandomSample() {
 
 // Counts an abandoned sample and explains the first one.  Shared by both paths: the parallel one
 // previously counted silently, so a run that gave up on thousands of samples said nothing.
-template<class State, class StateMath, class Map>
-void RRT<State, StateMath, Map>::noteAbandonedSample() {
+template<class State, class StateMath>
+void RRT<State, StateMath>::noteAbandonedSample() {
     int abandoned = abandoned_samples.fetch_add(1) + 1;
     if (abandoned == 1) {
         status_clear();
@@ -104,8 +104,8 @@ void RRT<State, StateMath, Map>::noteAbandonedSample() {
 // Attempts to attach the goal to a node that has just been added.  Only ever called with the tree
 // quiescent: in parallel mode the workers skip it and the round's new nodes are offered here once
 // they have all joined, because this writes goal.cost, goal.parent, and prunes.
-template<class State, class StateMath, class Map>
-void RRT<State, StateMath, Map>::tryConnectGoal(Node<State>* newnode) {
+template<class State, class StateMath>
+void RRT<State, StateMath>::tryConnectGoal(Node<State>* newnode) {
     double goal_distance = state_math->distance(&newnode->state, &goal.state);
     if (goal_distance < goal_distance_threshold) {
         float goal_cost = newnode->cost + state_math->edgeCost(&newnode->state, &goal.state);
@@ -122,8 +122,8 @@ void RRT<State, StateMath, Map>::tryConnectGoal(Node<State>* newnode) {
 }
 
 // Offers every node added since from_slot to the goal, serially.
-template<class State, class StateMath, class Map>
-void RRT<State, StateMath, Map>::connectGoalForNewSlots(int from_slot) {
+template<class State, class StateMath>
+void RRT<State, StateMath>::connectGoalForNewSlots(int from_slot) {
     int slots = graph.slotCount();
     for (int i = from_slot; i < slots; i++) {
         if (graph.slotLive(i)) {
@@ -135,8 +135,8 @@ void RRT<State, StateMath, Map>::connectGoalForNewSlots(int from_slot) {
 // The worker body.  Identical to addRandomSample apart from three things: it appends without
 // touching the list, it leaves the goal connection and pruning to the serial step between rounds,
 // and it skips the debug text, which writes to a shared buffer.
-template <class State, class StateMath, class Map>
-void RRT<State,StateMath,Map>::addRandomSampleConcurrent() {
+template <class State, class StateMath>
+void RRT<State,StateMath>::addRandomSampleConcurrent() {
     State candidate, candidate_from_edge_calc;
 
     bool suitable_found = false;
@@ -174,8 +174,8 @@ void RRT<State,StateMath,Map>::addRandomSampleConcurrent() {
 // Sampling in rounds: the workers add nodes, then everything that mutates shared state beyond the
 // node pool happens once they have joined.  Rounds are kept small enough that the goal connection
 // and pruning still happen reasonably often, rather than only at the very end.
-template<class State, class StateMath, class Map>
-void RRT<State, StateMath, Map>::runSamplingParallel() {
+template<class State, class StateMath>
+void RRT<State, StateMath>::runSamplingParallel() {
     // A fixed number of samples per round, not per thread, so that adding threads does not also
     // make the goal connection and pruning happen less often.  Sizing it per thread was measured
     // to cost solution quality: on 2d_elevation at eight threads the goal cost went from about
@@ -235,18 +235,18 @@ void RRT<State, StateMath, Map>::runSamplingParallel() {
     rrt_random_end_parallel_phase();
 }
 
-template<class State, class StateMath, class Map>
-void RRT<State, StateMath, Map>::configureThreads(int _threads) {
+template<class State, class StateMath>
+void RRT<State, StateMath>::configureThreads(int _threads) {
     thread_count = _threads < 1 ? 1 : _threads;
 }
 
-template<class State, class StateMath, class Map>
-void RRT<State, StateMath, Map>::configureSampleAttemptLimit(int _attempts) {
+template<class State, class StateMath>
+void RRT<State, StateMath>::configureSampleAttemptLimit(int _attempts) {
     sample_attempts_max = max(1, _attempts);
 }
 
-template<class State, class StateMath, class Map>
-int RRT<State, StateMath, Map>::getAbandonedSampleCount() {
+template<class State, class StateMath>
+int RRT<State, StateMath>::getAbandonedSampleCount() {
     return abandoned_samples;
 }
 
@@ -254,8 +254,8 @@ int RRT<State, StateMath, Map>::getAbandonedSampleCount() {
 // the same order, since slots are claimed in order and the list is built in that order, so results
 // are unchanged.  It is also what makes this safe to call while other threads are appending: an
 // unpublished slot is skipped, which costs nothing but a slightly staler view of the tree.
-template <class State, class StateMath, class Map>
-Node<State>* RRT<State,StateMath,Map>::getNearestNode(State* state) {
+template <class State, class StateMath>
+Node<State>* RRT<State,StateMath>::getNearestNode(State* state) {
     // double throughout, matching StateMath::distance()'s return type.  DBL_MAX in a float was
     // an out-of-range conversion, which is undefined rather than a guaranteed infinity.
     double best_distance = INFINITY;
@@ -274,8 +274,8 @@ Node<State>* RRT<State,StateMath,Map>::getNearestNode(State* state) {
     return best_node;
 }
 
-template<class State, class StateMath, class Map>
-void RRT<State, StateMath, Map>::delete_high_cost_nodes(float cost_threshold) {
+template<class State, class StateMath>
+void RRT<State, StateMath>::delete_high_cost_nodes(float cost_threshold) {
     for (Node<State>* node = graph.first(); node != nullptr; node = node->next) {
         if (node->cost > cost_threshold) {
             graph.delNode(node);
@@ -283,25 +283,25 @@ void RRT<State, StateMath, Map>::delete_high_cost_nodes(float cost_threshold) {
     }
 }
 
-template <class State, class StateMath, class Map>
-float RRT<State,StateMath,Map>::calc_goal_distance_threshold() {
+template <class State, class StateMath>
+float RRT<State,StateMath>::calc_goal_distance_threshold() {
     State minimums, maximums;
-    map->getBounds(&minimums, &maximums);
+    state_math->getBounds(&minimums, &maximums);
     float full_distance = state_math->distance(&minimums, &maximums);
     return full_distance * (goal_threshold_pct / 100.0f);
 }
 
-template <class State, class StateMath, class Map>
-float RRT<State,StateMath,Map>::calc_neighborhood_distance_threshold() {
+template <class State, class StateMath>
+float RRT<State,StateMath>::calc_neighborhood_distance_threshold() {
     State minimums, maximums;
-    map->getBounds(&minimums, &maximums);
+    state_math->getBounds(&minimums, &maximums);
     float full_distance = state_math->distance(&minimums, &maximums);
     return full_distance * (rewiring_neighbor_threshold_pct / 100.0f);
 }
 
-template<class State, class StateMath, class Map>
-void RRT<State, StateMath, Map>::debugOutputSample(int i) {
-    if (sampling_output_enabled) {
+template<class State, class StateMath>
+void RRT<State, StateMath>::debugOutputSample(int i) {
+    if (progress_callback) {
         if (
                 (i < 10) ||
                 (i < 100 && i % 10 == 0) ||
@@ -309,8 +309,7 @@ void RRT<State, StateMath, Map>::debugOutputSample(int i) {
                 (i < 10000 && i % 1000 == 0) ||
                 (i < 100000 && i % 10000 == 0)
                 ) {
-            renderVis();
-            map->renderVis(debug_output_prefix + "/sample_" + std::to_string(i));
+            progress_callback("sample_" + std::to_string(i));
             clearDebugBuffer();
         }
     }

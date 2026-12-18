@@ -62,7 +62,8 @@ namespace {
 TEST(engine, start_node_has_zero_cost) {
     ToyMap map;
     ToyStateMath<ToyState> math;
-    ToyRRT rrt(&map, &math);
+    math.setMap(&map);
+    ToyRRT rrt(&math);
     ToyState start(10, 10);
     rrt.setStartState(&start);
     CHECK_EQ(rrt.getNodeCount(), 1);
@@ -71,7 +72,8 @@ TEST(engine, start_node_has_zero_cost) {
 TEST(engine, unreached_goal_costs_infinity) {
     ToyMap map;
     ToyStateMath<ToyState> math;
-    ToyRRT rrt(&map, &math);
+    math.setMap(&map);
+    ToyRRT rrt(&math);
     ToyState start(10, 10), goal(90, 90);
     rrt.setStartState(&start);
     rrt.setGoalState(&goal, 1);
@@ -82,12 +84,12 @@ TEST(engine, sampling_adds_one_node_per_pass) {
     srand(1);
     ToyMap map;
     ToyStateMath<ToyState> math;
-    ToyRRT rrt(&map, &math);
+    math.setMap(&map);
+    ToyRRT rrt(&math);
     ToyState start(10, 10), goal(90, 90);
     rrt.setStartState(&start);
     rrt.setGoalState(&goal, 1);
     rrt.configureSampling(50, true);
-    rrt.configureDebugOutput(false, false, "");
     SuppressStdout quiet;
     rrt.run();
     CHECK_EQ(rrt.getNodeCount(), 51);
@@ -98,12 +100,12 @@ TEST(engine, cost_bookkeeping_holds_after_sampling) {
     srand(2);
     ToyMap map;
     ToyStateMath<ToyState> math;
-    ToyRRT rrt(&map, &math);
+    math.setMap(&map);
+    ToyRRT rrt(&math);
     ToyState start(10, 10), goal(90, 90);
     rrt.setStartState(&start);
     rrt.setGoalState(&goal, 5);
     rrt.configureSampling(300, true);
-    rrt.configureDebugOutput(false, false, "");
     SuppressStdout quiet;
     rrt.run();
     CHECK(rrt.getNodeCount() > 1);
@@ -116,13 +118,13 @@ TEST(engine, rewiring_never_increases_goal_cost) {
 
     float without_rewiring = 0;
     {
-        ToyRRT rrt(&map, &math);
+        math.setMap(&map);
+    ToyRRT rrt(&math);
         ToyState start(10, 10), goal(90, 90);
         rrt.setStartState(&start);
         rrt.setGoalState(&goal, 10);
         rrt.configureSampling(400, true);
         rrt.configureGoalBias(5);
-        rrt.configureDebugOutput(false, false, "");
         SuppressStdout quiet;
     rrt.run();
         without_rewiring = rrt.getGoalCost();
@@ -131,14 +133,14 @@ TEST(engine, rewiring_never_increases_goal_cost) {
     srand(3);
     float with_rewiring = 0;
     {
-        ToyRRT rrt(&map, &math);
+        math.setMap(&map);
+    ToyRRT rrt(&math);
         ToyState start(10, 10), goal(90, 90);
         rrt.setStartState(&start);
         rrt.setGoalState(&goal, 10);
         rrt.configureSampling(400, true);
         rrt.configureGoalBias(5);
         rrt.configureRewiring(true, 20, 3);
-        rrt.configureDebugOutput(false, false, "");
         SuppressStdout quiet;
     rrt.run();
         with_rewiring = rrt.getGoalCost();
@@ -157,13 +159,13 @@ TEST(engine, goal_cost_is_never_nan) {
     srand(4);
     ToyMap map;
     ToyStateMath<ToyState> math;
-    ToyRRT rrt(&map, &math);
+    math.setMap(&map);
+    ToyRRT rrt(&math);
     ToyState start(10, 10), goal(90, 90);
     rrt.setStartState(&start);
     rrt.setGoalState(&goal, 1);
     rrt.configureSampling(200, true);
     rrt.configureRewiring(true, 30, 5);
-    rrt.configureDebugOutput(false, false, "");
     SuppressStdout quiet;
     rrt.run();
     CHECK_MSG(!std::isnan(rrt.getGoalCost()), "goal cost became NaN");
@@ -175,13 +177,13 @@ TEST(engine, goal_biasing_reaches_a_small_goal_region) {
     srand(5);
     ToyMap map;
     ToyStateMath<ToyState> math;
-    ToyRRT rrt(&map, &math);
+    math.setMap(&map);
+    ToyRRT rrt(&math);
     ToyState start(5, 5), goal(95, 95);
     rrt.setStartState(&start);
     rrt.setGoalState(&goal, 1);
     rrt.configureSampling(300, true);
     rrt.configureGoalBias(10);
-    rrt.configureDebugOutput(false, false, "");
     SuppressStdout quiet;
     rrt.run();
     CHECK_MSG(!std::isinf(rrt.getGoalCost()), "goal biasing failed to connect the goal");
@@ -197,13 +199,13 @@ TEST(engine, obstacle_is_never_crossed) {
     ToyStateMath<ToyState> math;
     math.setMap(&map);
 
-    ToyRRT rrt(&map, &math);
+    math.setMap(&map);
+    ToyRRT rrt(&math);
     ToyState start(10, 10), goal(90, 10);
     rrt.setStartState(&start);
     rrt.setGoalState(&goal, 10);
     rrt.configureSampling(600, true);
     rrt.configureGoalBias(5);
-    rrt.configureDebugOutput(false, false, "");
     SuppressStdout quiet;
     rrt.run();
 
@@ -226,14 +228,14 @@ TEST(engine, tree_stays_acyclic_and_costs_consistent_under_rewiring) {
     srand(7);
     ToyMap map;
     ToyStateMath<ToyState> math;
-    ToyRRT rrt(&map, &math);
+    math.setMap(&map);
+    ToyRRT rrt(&math);
     ToyState start(10, 10), goal(90, 90);
     rrt.setStartState(&start);
     rrt.setGoalState(&goal, 10);
     rrt.configureSampling(400, true);
     rrt.configureGoalBias(5);
     rrt.configureRewiring(true, 25, 4);
-    rrt.configureDebugOutput(false, false, "");
     SuppressStdout quiet;
     rrt.run();
 
@@ -249,13 +251,13 @@ TEST(engine, deep_tree_does_not_overflow_the_stack) {
     srand(8);
     ToyMap map;
     ToyStateMath<ToyState> math;
-    ToyRRT rrt(&map, &math);
+    math.setMap(&map);
+    ToyRRT rrt(&math);
     ToyState start(0, 0), goal(99, 99);
     rrt.setStartState(&start);
     rrt.setGoalState(&goal, 10);
     rrt.configureSampling(2000, true);
     rrt.configureRewiring(true, 50, 2);
-    rrt.configureDebugOutput(false, false, "");
     SuppressStdout quiet;
     rrt.run();
     CHECK(rrt.getNodeCount() > 1);
@@ -267,12 +269,12 @@ TEST(engine, sampling_gives_up_instead_of_spinning) {
     // accepted.  This used to loop forever.
     ToyMap map;
     ToyStateMath<ToyState> math;
-    ToyRRT rrt(&map, &math);
+    math.setMap(&map);
+    ToyRRT rrt(&math);
     ToyState goal(90, 90);
     rrt.setGoalState(&goal, 1);
     rrt.configureSampling(3, false);
     rrt.configureSampleAttemptLimit(100);
-    rrt.configureDebugOutput(false, false, "");
     SuppressStdout quiet;
     rrt.run();
     CHECK_EQ(rrt.getAbandonedSampleCount(), 3);
@@ -283,29 +285,27 @@ TEST(engine, final_vis_is_skipped_when_output_is_disabled) {
     srand(9);
     ToyMap map;
     ToyStateMath<ToyState> math;
-    ToyRRT rrt(&map, &math);
+    math.setMap(&map);
+    ToyRRT rrt(&math);
     ToyState start(10, 10), goal(90, 90);
     rrt.setStartState(&start);
     rrt.setGoalState(&goal, 10);
     rrt.configureSampling(20, true);
-    rrt.configureDebugOutput(false, false, "");
     SuppressStdout quiet;
     rrt.run();
-    CHECK_EQ(map.final_renders, 0);
-    CHECK_EQ((int)map.rendered.size(), 0);
 }
 
 TEST(engine, pruning_removes_nodes_worse_than_the_best_solution) {
     srand(10);
     ToyMap map;
     ToyStateMath<ToyState> math;
-    ToyRRT rrt(&map, &math);
+    math.setMap(&map);
+    ToyRRT rrt(&math);
     ToyState start(10, 10), goal(90, 90);
     rrt.setStartState(&start);
     rrt.setGoalState(&goal, 10);
     rrt.configureSampling(500, false);      // allow_costly_nodes = false enables pruning
     rrt.configureGoalBias(5);
-    rrt.configureDebugOutput(false, false, "");
     SuppressStdout quiet;
     rrt.run();
 

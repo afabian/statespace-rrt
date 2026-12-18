@@ -66,7 +66,6 @@ add_executable(main
         statespace/2d/State2DMath.h
         statespace/2d/State2DElevationMath.cpp
         statespace/2d/State2DElevationMath.h
-        statespace/2d/Map2DVis.cpp
         statespace/2d/Map2D.cpp
         statespace/2d/Map2D.h
         statespace/3d/State3D.cpp
@@ -76,15 +75,14 @@ add_executable(main
         statespace/3d/Map3DVis.cpp
         statespace/3d/Map3D.cpp
         statespace/3d/Map3D.h
+        statespace/3d/Map3DRender.h
         statespace/floater/StateFloater.cpp
         statespace/floater/StateFloater.h
         statespace/floater/StateFloaterMath.cpp
         statespace/floater/StateFloaterMath.h
         statespace/floater/MapFloater.cpp
         statespace/floater/MapFloater.h
-        statespace/floater/MapFloaterVis.cpp
         statespace/racer/MapRacer.cpp
-        statespace/racer/MapRacerVis.cpp
         statespace/racer/MapRacer.h
         statespace/racer/StateRacer.cpp
         statespace/racer/StateRacer.h
@@ -164,7 +162,6 @@ add_executable(main_rrtgraphtest
         RRTGraph.h
         main_rrtgraphtest.cpp
         status.cpp
-        statespace/2d/Map2DVis.cpp
         statespace/2d/Map2D.cpp
         statespace/2d/Map2D.h
         statespace/2d/State2D.cpp
@@ -202,7 +199,6 @@ add_executable(unit_tests
         statespace/2d/State2DMath.cpp
         statespace/2d/State2DElevationMath.cpp
         statespace/2d/Map2D.cpp
-        statespace/2d/Map2DVis.cpp
         statespace/3d/State3D.cpp
         statespace/3d/State3DMath.cpp
         statespace/3d/Map3D.cpp

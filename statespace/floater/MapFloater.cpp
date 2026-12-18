@@ -10,7 +10,6 @@ MapFloater::MapFloater(std::string pngfile, float _accel_scale) {
     accel_scale = _accel_scale;
     load_png(pngfile);
     make_grayscale();
-    resetVis();
 }
 
 MapFloater::~MapFloater() {
@@ -20,18 +19,7 @@ MapFloater::~MapFloater() {
         }
         free(image_rows);
     }
-    if (vis_rows != nullptr) {
-        // vis_rows is taller than the map by accel_chart_height, matching load_png.
-        for (int y = 0; y < image_height + accel_chart_height; y++) {
-            free(vis_rows[y]);
-        }
-        free(vis_rows);
-    }
     free(grayscale);
-}
-
-void MapFloater::setStateFloaterMath(StateFloaterMath *_stateFloaterMath) {
-    stateFloaterMath = _stateFloaterMath;
 }
 
 void MapFloater::load_png(std::string pngfile) {
@@ -99,11 +87,6 @@ void MapFloater::load_png(std::string pngfile) {
     image_rows = (png_bytep*)malloc(sizeof(png_bytep) * image_height);
     for(int y = 0; y < image_height; y++) {
         image_rows[y] = (png_byte*)malloc(png_get_rowbytes(png,info));
-    }
-
-    vis_rows = (png_bytep*)malloc(sizeof(png_bytep) * (image_height + accel_chart_height));
-    for(int y = 0; y < (image_height + accel_chart_height); y++) {
-        vis_rows[y] = (png_byte*)malloc(png_get_rowbytes(png,info));
     }
 
     png_read_image(png, image_rows);

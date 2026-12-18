@@ -22,6 +22,9 @@ public:
     using MapType = Map2D;
 
     void setMap(Map2D* _map);
+    // Forwarded to the map.  The engine needs the extent of the space to size its goal and
+    // neighbourhood thresholds, and this is the only thing it still asks a plug-in about the map.
+    void getBounds(State2D* minimums, State2D* maximums);
     void setCostScale(float _cost_scale);
 
     bool edgeInObstacle(State2D* pointA, State2D* pointB);

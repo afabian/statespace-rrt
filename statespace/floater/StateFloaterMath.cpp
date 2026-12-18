@@ -11,9 +11,12 @@ StateFloaterMath::StateFloaterMath(float _max_velocity, float _max_accel) {
     max_accel = _max_accel;
 }
 
+void StateFloaterMath::getBounds(StateFloater* minimums, StateFloater* maximums) {
+    map->getBounds(minimums, maximums);
+}
+
 void StateFloaterMath::setMap(MapFloater *_map) {
     map = _map;
-    map->setStateFloaterMath(this);
     StateFloater _minimums, _maximums;
     map->getBounds(&_minimums, &_maximums);
     _minimums.vy = -max_velocity;

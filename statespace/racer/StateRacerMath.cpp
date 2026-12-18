@@ -38,6 +38,10 @@ void StateRacerMath::setSteps(int _V_STEPS, int _A_STEPS, int _S_STEPS, int _T_S
     T_STEPS = _T_STEPS < 1 ? 1 : _T_STEPS;
 }
 
+void StateRacerMath::getBounds(StateRacer* minimums, StateRacer* maximums) {
+    map->getBounds(minimums, maximums);
+}
+
 void StateRacerMath::setMap(MapRacer *_map) {
     map = _map;
     StateRacer _minimums, _maximums;
@@ -46,7 +50,6 @@ void StateRacerMath::setMap(MapRacer *_map) {
     if (model != nullptr && map != nullptr) {
         generateStateTransitionLUT();
     }
-    map->setStateRacerMath(this);
 }
 
 void StateRacerMath::setModel(ModelRacer *_model) {

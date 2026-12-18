@@ -8,8 +8,8 @@
 #include <iostream>
 #include <unordered_map>
 
-template <class State, class StateMath, class Map>
-bool visExport(RRT<State, StateMath, Map>* rrt, StateMath* state_math,
+template <class State, class StateMath>
+bool visExport(RRT<State, StateMath>* rrt, StateMath* state_math,
                const VisExportOptions& options, std::string* error) {
 
     typedef VisTraits<State> Traits;

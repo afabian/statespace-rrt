@@ -16,6 +16,7 @@
 #include "statespace/3d/State3D.h"
 #include "statespace/3d/State3DMath.h"
 #include "statespace/3d/Map3D.h"
+#include "statespace/3d/Map3DRender.h"
 
 #include "statespace/floater/StateFloater.h"
 #include "statespace/floater/StateFloaterMath.h"
@@ -37,8 +38,8 @@ using namespace std::chrono;
 // supplies its own map image and the affine that lines the image up with the plot, because only
 // the scenario knows which way up its map is: 2D and floater index image rows top-down, racer
 // flips them.
-template <class State, class StateMath, class Map>
-void write_vis_file(RRT<State, StateMath, Map>* rrt, StateMath* state_math, const Options& opt,
+template <class State, class StateMath>
+void write_vis_file(RRT<State, StateMath>* rrt, StateMath* state_math, const Options& opt,
                     const char* scenario, const std::string& map_png,
                     float origin_x, float origin_y, float step_x, float step_y,
                     int edge_samples) {
@@ -73,7 +74,8 @@ void write_vis_file(RRT<State, StateMath, Map>* rrt, StateMath* state_math, cons
 void main_2d_walls(const Options& opt) {
     Map2D map("maps/2d/walls.png");
     State2DMath state_math(1);
-    RRT<State2D,State2DMath> rrt(&map, &state_math);
+    state_math.setMap(&map);
+    RRT<State2D,State2DMath> rrt(&state_math);
     State2D start{10*5, 215*5};
     State2D goal(275*5, 15*5);
     rrt.setStartState(&start);
@@ -82,7 +84,6 @@ void main_2d_walls(const Options& opt) {
     rrt.configureThreads(opt.threadsOr(1));
     rrt.configureGoalBias(opt.goalBiasOr(5));
     rrt.configureRewiring(opt.rewirePassesOr(10) > 0, 5, opt.rewirePassesOr(10));
-    rrt.configureDebugOutput(opt.debugOutputOr(true), opt.debugOutputOr(true), "output/2d/walls/");
     rrt.run();
     cout << "2d Walls: Final path cost: " << rrt.getGoalCost() << ", nodes: " << rrt.getNodeCount() << endl;
     write_vis_file(&rrt, &state_math, opt, "2d_walls", "maps/2d/walls.png", 0, 0, 1, 1, 2);
@@ -91,7 +92,8 @@ void main_2d_walls(const Options& opt) {
 void main_2d_field(const Options& opt) {
     Map2D map("maps/2d/field.png");
     State2DMath state_math(10);
-    RRT<State2D,State2DMath> rrt(&map, &state_math);
+    state_math.setMap(&map);
+    RRT<State2D,State2DMath> rrt(&state_math);
     State2D start{50, 950};
     State2D goal(950, 50);
     rrt.setStartState(&start);
@@ -100,7 +102,6 @@ void main_2d_field(const Options& opt) {
     rrt.configureThreads(opt.threadsOr(1));
     rrt.configureGoalBias(opt.goalBiasOr(5));
     rrt.configureRewiring(opt.rewirePassesOr(10) > 0, 5, opt.rewirePassesOr(10));
-    rrt.configureDebugOutput(opt.debugOutputOr(true), opt.debugOutputOr(true), "output/2d/field/");
     rrt.run();
     cout << "2D Field: Final path cost: " << rrt.getGoalCost() << ", nodes: " << rrt.getNodeCount() << endl;
     write_vis_file(&rrt, &state_math, opt, "2d_field", "maps/2d/field.png", 0, 0, 1, 1, 2);
@@ -109,7 +110,8 @@ void main_2d_field(const Options& opt) {
 void main_2d_elevation(const Options& opt) {
     Map2D map("maps/2d/elevation.png");
     State2DElevationMath state_math(1000);
-    RRT<State2D,State2DElevationMath> rrt(&map, &state_math);
+    state_math.setMap(&map);
+    RRT<State2D,State2DElevationMath> rrt(&state_math);
     State2D start{50, 50};
     State2D goal(550, 550);
     rrt.setStartState(&start);
@@ -118,7 +120,6 @@ void main_2d_elevation(const Options& opt) {
     rrt.configureThreads(opt.threadsOr(1));
     rrt.configureGoalBias(opt.goalBiasOr(5));
     rrt.configureRewiring(opt.rewirePassesOr(10) > 0, 5, opt.rewirePassesOr(10));
-    rrt.configureDebugOutput(opt.debugOutputOr(true), opt.debugOutputOr(true), "output/2d/elevation/");
     rrt.run();
     cout << "2D Elevation: Final path cost: " << rrt.getGoalCost() << ", nodes: " << rrt.getNodeCount() << endl;
     write_vis_file(&rrt, &state_math, opt, "2d_elevation", "maps/2d/elevation.png", 0, 0, 1, 1, 2);
@@ -127,7 +128,8 @@ void main_2d_elevation(const Options& opt) {
 void main_3d(const Options& opt) {
     Map3D map_3d("maps/3d/test1.txt");
     State3DMath state_math_3d(1);
-    RRT<State3D,State3DMath> rrt(&map_3d, &state_math_3d);
+    state_math_3d.setMap(&map_3d);
+    RRT<State3D,State3DMath> rrt(&state_math_3d);
     State3D start_3d{5, 5, 5};
     State3D goal_3d(95, 95, 95);
     rrt.setStartState(&start_3d);
@@ -135,15 +137,31 @@ void main_3d(const Options& opt) {
     rrt.configureSampling(opt.samplesOr(20001), true);
     rrt.configureThreads(opt.threadsOr(1));
     rrt.configureRewiring(opt.rewirePassesOr(10) > 0, 25, opt.rewirePassesOr(10));
-    rrt.configureDebugOutput(opt.debugOutputOr(true), opt.debugOutputOr(true), "output/3d/");
+
+    // 3D is the one state space the interactive viewer cannot show, so it keeps a renderer.  It
+    // runs from here rather than from inside the engine: the engine offers a labelled progress
+    // callback and knows nothing about what a caller does with it.
+    std::string output_3d = "output/3d/";
+    if (opt.debugOutputOr(true)) {
+        mkpath(output_3d.c_str(), 0755);
+        rrt.configureProgressCallback([&](const std::string& label) {
+            map_3d.configureVis(640, 480);
+            map3dRenderRun(&rrt, &map_3d, output_3d + label);
+        });
+    }
+
     rrt.run();
+    if (opt.debugOutputOr(true)) {
+        map_3d.renderFinalVis(output_3d + "video");
+    }
     cout << "3D: Final path cost: " << rrt.getGoalCost() << ", nodes: " << rrt.getNodeCount() << endl;
 }
 
 void main_floater(const Options& opt) {
     MapFloater map("maps/floater/floater.png", 300);
     StateFloaterMath state_math(20, 1);
-    RRT<StateFloater,StateFloaterMath> rrt(&map, &state_math);
+    state_math.setMap(&map);
+    RRT<StateFloater,StateFloaterMath> rrt(&state_math);
     StateFloater start{50, 550, 0};
     StateFloater goal(950, 50, 0);
     rrt.setStartState(&start);
@@ -151,16 +169,13 @@ void main_floater(const Options& opt) {
     rrt.configureSampling(opt.samplesOr(20001), false);
     rrt.configureThreads(opt.threadsOr(1));
     rrt.configureRewiring(opt.rewirePassesOr(2) > 0, 5, opt.rewirePassesOr(2));
-    rrt.configureDebugOutput(opt.debugOutputOr(true), opt.debugOutputOr(true), "output/floater/");
     rrt.run();
     cout << "Floater: Final path cost: " << rrt.getGoalCost() << ", nodes: " << rrt.getNodeCount() << endl;
     write_vis_file(&rrt, &state_math, opt, "floater", "maps/floater/floater.png", 0, 0, 1, 1, 12);
 }
 
 void main_racer(const Options& opt) {
-    MapRacer map("maps/racer/lagunaseca.png", 10, 0.25, 0, 0.5, 0.15);
-    //MapRacer map("maps/racer/lagunaseca.png", 10);
-    map.configureVis(60);
+    MapRacer map("maps/racer/lagunaseca.png");
     ModelRacer model(150, 30, 2, 0.1, 0.0012, 0.001);
     StateRacerMath state_math;
     state_math.setMax(60, 2);
@@ -174,7 +189,8 @@ void main_racer(const Options& opt) {
     state_math.setThreads(opt.threadsOr(1));
     state_math.setModel(&model);
     state_math.setVis("output/racer/math/");
-    RRT<StateRacer,StateRacerMath> rrt(&map, &state_math);
+    state_math.setMap(&map);
+    RRT<StateRacer,StateRacerMath> rrt(&state_math);
     StateRacer start{350, 35, 0, -M_PI_2};
     StateRacer goal(390, 35, 0, -M_PI_2);
     rrt.setStartState(&start);
@@ -188,7 +204,6 @@ void main_racer(const Options& opt) {
     // from the node itself.  With it off both sit exactly at their physical bounds, the tree
     // reaches further round the circuit, and the run is faster.
     rrt.configureRewiring(opt.rewirePassesOr(0) > 0, 5, opt.rewirePassesOr(0));
-    rrt.configureDebugOutput(opt.debugOutputOr(true), opt.debugOutputOr(true), "output/racer/rrt/");
     rrt.run();
     cout << "Racer: Final path cost: " << rrt.getGoalCost() << ", nodes: " << rrt.getNodeCount() << endl;
     // The racer map reads +y up while the image stores rows top-down, so the vertical step is

@@ -9,7 +9,6 @@
 Map2D::Map2D(std::string pngfile) {
     load_png(pngfile);
     make_grayscale();
-    resetVis();
 }
 
 Map2D::~Map2D() {
@@ -18,12 +17,6 @@ Map2D::~Map2D() {
             free(image_rows[y]);
         }
         free(image_rows);
-    }
-    if (vis_rows != nullptr) {
-        for (int y = 0; y < image_height; y++) {
-            free(vis_rows[y]);
-        }
-        free(vis_rows);
     }
     free(grayscale);
 }
@@ -96,10 +89,6 @@ void Map2D::load_png(std::string pngfile) {
         image_rows[y] = (png_byte*)malloc(png_get_rowbytes(png,info));
     }
 
-    vis_rows = (png_bytep*)malloc(sizeof(png_bytep) * image_height);
-    for(int y = 0; y < image_height; y++) {
-        vis_rows[y] = (png_byte*)malloc(png_get_rowbytes(png,info));
-    }
 
     png_read_image(png, image_rows);
 

@@ -4,6 +4,7 @@
 #include "RRTGraph.h"
 #include <string>
 #include <cmath>
+#include <functional>
 #include <vector>
 #include <ostream>
 #include <atomic>
@@ -17,9 +18,9 @@ const float NEIGHBORHOOD_THRESHOLD_PCT_DEFAULT = 1.0f;
 // state was set or the map admits no clear edge, either of which used to spin forever.
 const int SAMPLE_ATTEMPTS_MAX_DEFAULT = 100000;
 
-// The engine is generic over a state space supplied as three cooperating types.  This is the
-// whole contract: a plug-in that provides these compiles, and nothing else here is consulted.
-// Members a plug-in declares beyond this list are its own business and should not be public.
+// The engine is generic over a state space supplied as two cooperating types.  This is the whole
+// contract: a plug-in that provides these compiles, and nothing else here is consulted.  Members a
+// plug-in declares beyond this list are its own business and should not be public.
 //
 //   State
 //     State()                                          default constructible
@@ -27,8 +28,7 @@ const int SAMPLE_ATTEMPTS_MAX_DEFAULT = 100000;
 //     std::string toString() const
 //
 //   StateMath
-//     using MapType = <the Map type this plug-in pairs with>
-//     void   setMap(MapType* map)
+//     void   getBounds(State* minimums, State* maximums)  maximums are exclusive
 //     State  getRandomState()
 //     double distance(State* a, State* b)               metric used for goal proximity
 //     double approx_distance(State* a, State* b)        cheap metric used to filter rewire
@@ -53,23 +53,16 @@ const int SAMPLE_ATTEMPTS_MAX_DEFAULT = 100000;
 //   describe an arrival the new edge does not produce, and every edge leaving the node is framed
 //   on it.  Such a plug-in must be configured with rewiring off.
 //
-//   Map
-//     void getBounds(State* minimums, State* maximums)  maximums are exclusive
-//     void resetVis()
-//     void addVisPoint(State* point, unsigned int color, bool big)
-//     void addVisLine(State* a, State* b, unsigned int color)
-//     void addGoalDetail(State* a, State* b)
-//     void addDebugText(std::string text)
-//     void renderVis(std::string filename_prefix)
-//     void renderFinalVis(std::string filename_prefix)
-//
-// Map defaults to StateMath::MapType, so most instantiations need only two arguments.  It
-// stays overridable for plug-ins that have not declared MapType yet.
-template <class State, class StateMath, class Map = typename StateMath::MapType>
+// There is deliberately no Map in that list.  The engine used to hold one and drive a rendering
+// pipeline through it, which meant every state space had to implement seven drawing methods
+// whether or not anything looked at the result.  A map is now entirely the plug-in's own affair:
+// the scenario hands it to the StateMath, and anything that wants to draw a run walks the finished
+// tree through firstNode(), startNode() and goalNode() instead.
+template <class State, class StateMath>
 class RRT {
 
 public:
-    RRT(Map* _map, StateMath* _state_math);
+    explicit RRT(StateMath* _state_math);
     void setStartState(State* state);
     void setGoalState(State* state, float _goal_threshold_pct);
     void configureSampling(int _passes, bool _allow_costly_nodes);
@@ -82,13 +75,14 @@ public:
     void configureSampleAttemptLimit(int _attempts);
     int getAbandonedSampleCount();
     void configureRewiring(bool _enabled, float _neighborhood_threshold_pct, int _passes);
-    // Vis dimensions are not taken here: Map::configureVis has a different signature per
-    // plug-in (MapRacer takes a speed, not a size), so the caller configures the map directly.
-    void configureDebugOutput(bool _sampling, bool _rewire, std::string _filename_prefix);
+    // Called during run() at a thinning cadence through sampling, and once per rewiring pass, with
+    // a label naming the point reached.  It exists for a caller that wants intermediate states of
+    // the tree; the engine draws nothing itself.  Installing no callback means no such work is
+    // done, and is how a run stays quiet.
+    void configureProgressCallback(std::function<void(const std::string& label)> callback);
     void run();
     void initRandomSamples();
     void addRandomSample();
-    void renderVis();
     void clearDebugBuffer();
     void addDebugText(std::string text);
     std::string getDebugText();
@@ -125,7 +119,6 @@ private:
     void debugOutputRewire(int iteration);
 
     std::string debugText = "";
-    Map* map = nullptr;
     StateMath* state_math = nullptr;
 
     RRTGraph<State> graph;
@@ -157,9 +150,7 @@ private:
 
     float goal_threshold_pct = GOAL_THRESHOLD_PCT_DEFAULT;
 
-    bool sampling_output_enabled = false;
-    bool rewire_output_enabled = false;
-    std::string debug_output_prefix = "";
+    std::function<void(const std::string& label)> progress_callback;
 };
 
 #include "RRT.tpp"

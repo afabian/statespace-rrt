@@ -7,6 +7,11 @@
 ///////////////////////////////////////////////  SETUP  //////////////////////////////////////////////////
 
 template <class Derived>
+void State2DMathBase<Derived>::getBounds(State2D* minimums, State2D* maximums) {
+    map->getBounds(minimums, maximums);
+}
+
+template <class Derived>
 void State2DMathBase<Derived>::setMap(Map2D* _map) {
     map = _map;
     State2D _minimums, _maximums;

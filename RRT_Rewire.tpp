@@ -4,8 +4,8 @@
 
 #include <cmath>
 
-template<class State, class StateMath, class Map>
-void RRT<State, StateMath, Map>::configureRewiring(bool _enabled, float _neighborhood_threshold_pct, int _passes) {
+template<class State, class StateMath>
+void RRT<State, StateMath>::configureRewiring(bool _enabled, float _neighborhood_threshold_pct, int _passes) {
     rewiring_enabled = _enabled;
     rewiring_neighbor_threshold_pct = _neighborhood_threshold_pct;
     rewiring_passes = _passes;
@@ -15,8 +15,8 @@ void RRT<State, StateMath, Map>::configureRewiring(bool _enabled, float _neighbo
 // nodes, only re-parents them, so one build per pass plus set_parent()'s incremental updates
 // keeps the index valid for the whole pass.  This is what keeps apply_cost_delta()
 // from rescanning the entire graph once per node it touches.
-template<class State, class StateMath, class Map>
-void RRT<State, StateMath, Map>::build_child_index() {
+template<class State, class StateMath>
+void RRT<State, StateMath>::build_child_index() {
     for (Node<State>* node = graph.first(); node != nullptr; node = node->next) {
         node->child_first = nullptr;
         node->sibling_next = nullptr;
@@ -36,8 +36,8 @@ void RRT<State, StateMath, Map>::build_child_index() {
     }
 }
 
-template<class State, class StateMath, class Map>
-void RRT<State, StateMath, Map>::set_parent(Node<State>* child, Node<State>* parent) {
+template<class State, class StateMath>
+void RRT<State, StateMath>::set_parent(Node<State>* child, Node<State>* parent) {
     if (child->parent != nullptr) {
         for (Node<State>** link = &child->parent->child_first; *link != nullptr; link = &(*link)->sibling_next) {
             if (*link == child) {
@@ -53,8 +53,8 @@ void RRT<State, StateMath, Map>::set_parent(Node<State>* child, Node<State>* par
     }
 }
 
-template<class State, class StateMath, class Map>
-void RRT<State, StateMath, Map>::rewireAll() {
+template<class State, class StateMath>
+void RRT<State, StateMath>::rewireAll() {
     build_child_index();
     for (Node<State>* node = graph.first(); node != nullptr; node = node->next) {
         rewireNode(node);
@@ -65,8 +65,8 @@ void RRT<State, StateMath, Map>::rewireAll() {
 
 // look for lower-cost parents than the node's current parent.
 // if one is found, make it the nodes parent and then recalculate the node and its childrens' costs.
-template<class State, class StateMath, class Map>
-void RRT<State, StateMath, Map>::rewireNode(Node<State> *target) {
+template<class State, class StateMath>
+void RRT<State, StateMath>::rewireNode(Node<State> *target) {
     // Only the tree root is exempt.  This used to skip any node with a null parent, which also
     // caught a goal that sampling never connected, making rewireAll()'s rewireNode(&goal) a
     // no-op in exactly the case it exists for.  start needs no such guard of its own: its cost
@@ -107,11 +107,11 @@ void RRT<State, StateMath, Map>::rewireNode(Node<State> *target) {
     }
 }
 
-template<class State, class StateMath, class Map>
+template<class State, class StateMath>
 // Iterative rather than recursive: the subtree below a re-parented node can be as deep as the
 // tree itself, and at 200k nodes a degenerate chain overflowed the stack.  Every node in the
 // subtree shifts by the same delta, so visit order does not matter.
-void RRT<State, StateMath, Map>::apply_cost_delta(Node<State> *root, float cost_delta) {
+void RRT<State, StateMath>::apply_cost_delta(Node<State> *root, float cost_delta) {
     cost_delta_stack.clear();
     cost_delta_stack.push_back(root);
     while (!cost_delta_stack.empty()) {
@@ -124,10 +124,9 @@ void RRT<State, StateMath, Map>::apply_cost_delta(Node<State> *root, float cost_
     }
 }
 
-template<class State, class StateMath, class Map>
-void RRT<State, StateMath, Map>::debugOutputRewire(int i) {
-    if (rewire_output_enabled) {
-        renderVis();
-        map->renderVis(debug_output_prefix + "/rewire_" + std::to_string(i));
+template<class State, class StateMath>
+void RRT<State, StateMath>::debugOutputRewire(int i) {
+    if (progress_callback) {
+        progress_callback("rewire_" + std::to_string(i));
     }
 }

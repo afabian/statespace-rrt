@@ -1,58 +1,18 @@
 #include "RRT.h"
-#include "utils.h"
 
 #include <iostream>
 #include <ostream>
 
-template<class State, class StateMath, class Map>
-void RRT<State, StateMath, Map>::configureDebugOutput(bool _sampling, bool _rewire, std::string _filename_prefix) {
-    sampling_output_enabled = _sampling;
-    rewire_output_enabled = _rewire;
-    debug_output_prefix = _filename_prefix;
-    mkpath(debug_output_prefix.c_str(), S_IRWXU);
+template<class State, class StateMath>
+void RRT<State, StateMath>::configureProgressCallback(
+        std::function<void(const std::string& label)> callback) {
+    progress_callback = callback;
 }
 
-template<class State, class StateMath, class Map>
-void RRT<State, StateMath, Map>::renderVis() {
-
-    // clear the output
-    map->resetVis();
-
-    // add all of the edges
-    Node<State>* node = graph.first();
-    while (node != nullptr) {
-        if (node->parent != nullptr) {
-            map->addVisLine(&node->parent->state, &node->state, 0xffffffff);
-        }
-        node = node->next;
-    }
-
-    // add all of the points
-    node = graph.first();
-    while (node != nullptr) {
-        map->addVisPoint(&node->state, 0x00006600, true);
-        node = node->next;
-    }
-
-    // add the goal path
-    if (goal.parent != nullptr) {
-        node = &goal;
-        while (node != start) {
-            Node<State>* parent = node->parent;
-            map->addVisLine(&parent->state, &node->state, 0x00ff0000);
-            map->addGoalDetail(&parent->state, &node->state);
-            node = parent;
-        }
-    }
-
-    // print debug text
-    map->addDebugText(debugText);
-}
-
-// Separate from renderVis() so the path is reported once per run rather than once per
-// rendered frame.  run() calls it; call it directly to report at some other point.
-template<class State, class StateMath, class Map>
-void RRT<State, StateMath, Map>::printFinalPath(std::ostream& out) {
+// Reported once per run rather than once per progress callback.  run() calls it; call it
+// directly to report at some other point.
+template<class State, class StateMath>
+void RRT<State, StateMath>::printFinalPath(std::ostream& out) {
     if (goal.parent != nullptr) {
         out << "Final Path:" << "\n";
         out << goal.state.toString() << "\n";
@@ -65,44 +25,44 @@ void RRT<State, StateMath, Map>::printFinalPath(std::ostream& out) {
     }
 }
 
-template<class State, class StateMath, class Map>
-std::string RRT<State, StateMath, Map>::getDebugText() {
+template<class State, class StateMath>
+std::string RRT<State, StateMath>::getDebugText() {
     return debugText;
 }
 
 // Node count is part of the regression oracle: a path cost can match while the tree that
 // produced it differs, so tools/regression.py compares both.
-template<class State, class StateMath, class Map>
-int RRT<State, StateMath, Map>::getNodeCount() {
+template<class State, class StateMath>
+int RRT<State, StateMath>::getNodeCount() {
     return graph.size();
 }
 
-template<class State, class StateMath, class Map>
-Node<State>* RRT<State, StateMath, Map>::firstNode() {
+template<class State, class StateMath>
+Node<State>* RRT<State, StateMath>::firstNode() {
     return graph.first();
 }
 
-template<class State, class StateMath, class Map>
-Node<State>* RRT<State, StateMath, Map>::startNode() {
+template<class State, class StateMath>
+Node<State>* RRT<State, StateMath>::startNode() {
     return start;
 }
 
-template<class State, class StateMath, class Map>
-Node<State>* RRT<State, StateMath, Map>::goalNode() {
+template<class State, class StateMath>
+Node<State>* RRT<State, StateMath>::goalNode() {
     return &goal;
 }
 
-template<class State, class StateMath, class Map>
-float RRT<State, StateMath, Map>::getGoalCost() {
+template<class State, class StateMath>
+float RRT<State, StateMath>::getGoalCost() {
     return goal.cost;
 }
 
-template<class State, class StateMath, class Map>
-void RRT<State, StateMath, Map>::clearDebugBuffer() {
+template<class State, class StateMath>
+void RRT<State, StateMath>::clearDebugBuffer() {
     debugText = "";
 }
 
-template<class State, class StateMath, class Map>
-void RRT<State, StateMath, Map>::addDebugText(std::string text) {
+template<class State, class StateMath>
+void RRT<State, StateMath>::addDebugText(std::string text) {
     debugText += text + "\n";
 }

@@ -12,6 +12,10 @@ State3DMath::State3DMath(float scale) {
     cost_scale = scale;
 }
 
+void State3DMath::getBounds(State3D* minimums, State3D* maximums) {
+    map->getBounds(minimums, maximums);
+}
+
 void State3DMath::setMap(Map3D *_map) {
     map = _map;
     State3D _minimums, _maximums;

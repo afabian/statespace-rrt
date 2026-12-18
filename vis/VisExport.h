@@ -29,8 +29,8 @@ struct VisExportOptions {
 // Writes the whole run: the map, every live node with its parent and cost, the geometry of every
 // edge, and the final path.  Returns false with error set if the file could not be written; a map
 // that fails to load is not an error, since the graph is still worth looking at.
-template <class State, class StateMath, class Map>
-bool visExport(RRT<State, StateMath, Map>* rrt, StateMath* state_math,
+template <class State, class StateMath>
+bool visExport(RRT<State, StateMath>* rrt, StateMath* state_math,
                const VisExportOptions& options, std::string* error);
 
 #include "VisExport.tpp"

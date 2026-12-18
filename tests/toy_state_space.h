@@ -55,11 +55,7 @@ public:
     // Axis-aligned obstacle; empty by default.
     double obstacle_x0 = 0, obstacle_y0 = 0, obstacle_x1 = -1, obstacle_y1 = -1;
 
-    int vis_points = 0;
-    int vis_lines = 0;
-    int vis_resets = 0;
-    int final_renders = 0;
-    std::vector<std::string> rendered;
+
 
     bool contains(double x, double y) const {
         return x >= obstacle_x0 && x <= obstacle_x1 && y >= obstacle_y0 && y <= obstacle_y1;
@@ -73,13 +69,6 @@ public:
         maximums->y = height;
     }
 
-    void resetVis() { vis_resets++; }
-    template <class State> void addVisPoint(State*, unsigned int, bool) { vis_points++; }
-    template <class State> void addVisLine(State*, State*, unsigned int) { vis_lines++; }
-    template <class State> void addGoalDetail(State*, State*) {}
-    void addDebugText(std::string) {}
-    void renderVis(std::string prefix) { rendered.push_back(prefix); }
-    void renderFinalVis(std::string) { final_renders++; }
 };
 
 template <class State>
@@ -88,6 +77,9 @@ public:
     using MapType = ToyMap;
 
     void setMap(ToyMap* _map) { map = _map; }
+
+    template <class S>
+    void getBounds(S* minimums, S* maximums) { map->getBounds(minimums, maximums); }
 
     State getRandomState() {
         State out;

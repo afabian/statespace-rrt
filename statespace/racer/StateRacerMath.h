@@ -26,6 +26,9 @@ public:
     StateRacerMath();
 
     void setMap(MapRacer* _map);
+    // Forwarded to the map.  The engine needs the extent of the space to size its goal and
+    // neighbourhood thresholds, and this is the only thing it still asks a plug-in about the map.
+    void getBounds(StateRacer* minimums, StateRacer* maximums);
     void setMax(float _V_MAX, float _T_MAX);
     void setRes(int _LUT_V_RES, int _LUT_X_RES, int _LUT_Y_RES);
     void setSteps(int _V_STEPS, int _A_STEPS, int _S_STEPS, int _T_STEPS);

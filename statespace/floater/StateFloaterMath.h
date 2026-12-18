@@ -31,6 +31,9 @@ public:
     StateFloaterMath(float _max_velocity, float _max_accel);
 
     void setMap(MapFloater* _map);
+    // Forwarded to the map.  The engine needs the extent of the space to size its goal and
+    // neighbourhood thresholds, and this is the only thing it still asks a plug-in about the map.
+    void getBounds(StateFloater* minimums, StateFloater* maximums);
 
     bool edgeInObstacle(StateFloater* source, StateFloater* dest);
 
