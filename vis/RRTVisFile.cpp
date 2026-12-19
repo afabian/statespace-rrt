@@ -222,6 +222,152 @@ bool VisData::save(const std::string& filename, std::string* error) const {
     return ok;
 }
 
+// Applies one chunk, whatever its source.  The file reader and the live stream both go through
+// here, so every parser and every bounds check exists once.  An unknown tag is not an error: that is
+// what lets a state space add a chunk a given build has never heard of.
+bool VisData::applyChunk(const char tag[8], const uint8_t* payload_data, size_t payload_bytes,
+                         std::string* error) {
+    const std::vector<uint8_t> payload(payload_data, payload_data + payload_bytes);
+    bool ok = true;
+
+    if (memcmp(tag, RRTVIS_TAG_META, 8) == 0) {
+        std::vector<std::string> lines = textLines(payload.data(), payload.size());
+        for (size_t i = 0; i < lines.size(); i++) {
+            size_t split = lines[i].find('=');
+            if (split != std::string::npos) {
+                meta[trim(lines[i].substr(0, split))] = trim(lines[i].substr(split + 1));
+            }
+        }
+        // Needed before the node and edge chunks can be sized, and META is written first.
+        dimensions = (int)metaNumber("dimensions", 2);
+        if (dimensions < 2) dimensions = 2;
+        if (dimensions > 3) dimensions = 3;
+    }
+
+    else if (memcmp(tag, RRTVIS_TAG_FIELDS, 8) == 0) {
+        std::vector<std::string> lines = textLines(payload.data(), payload.size());
+        for (size_t i = 0; i < lines.size(); i++) {
+            VisField field;
+            std::istringstream parts(lines[i]);
+            std::getline(parts, field.name, '\t');
+            std::getline(parts, field.unit, '\t');
+            std::getline(parts, field.kind, '\t');
+            if (field.kind.empty()) field.kind = "scalar";
+            fields.push_back(field);
+        }
+    }
+
+    else if (memcmp(tag, RRTVIS_TAG_MAPRGBA, 8) == 0) {
+        ChunkReader reader(payload.data(), payload.size());
+        uint32_t width = 0;
+        uint32_t height = 0;
+        ok = reader.u32(&width) && reader.u32(&height);
+        if (ok && (uint64_t)width * height * 4 > reader.remaining()) {
+            if (error != nullptr) *error = "map image chunk is short";
+            ok = false;
+        }
+        if (ok) {
+            map_width = (int)width;
+            map_height = (int)height;
+            map_rgba.resize((size_t)width * height * 4);
+            ok = map_rgba.empty() || reader.raw(map_rgba.data(), map_rgba.size());
+        }
+    }
+
+    else if (memcmp(tag, RRTVIS_TAG_NODES, 8) == 0) {
+        ChunkReader reader(payload.data(), payload.size());
+        uint32_t count = 0;
+        ok = reader.u32(&count) && reader.u32(&field_stride);
+        // A node record is two int32s, three floats and one float per field.  Refusing a count
+        // the payload cannot hold stops a damaged header from asking for an allocation sized
+        // by a number nothing has corroborated.
+        uint64_t record_bytes = (uint64_t)(3 + dimensions) * sizeof(uint32_t)
+                              + (uint64_t)field_stride * sizeof(float);
+        if (ok && (uint64_t)count * record_bytes > reader.remaining()) {
+            if (error != nullptr) *error = "node chunk declares more nodes than it holds";
+            ok = false;
+        }
+        if (ok) {
+            nodes.resize(count);
+            node_fields.resize((size_t)count * field_stride);
+        }
+        for (uint32_t i = 0; ok && i < count; i++) {
+            ok = reader.i32(&nodes[i].id)
+              && reader.i32(&nodes[i].parent)
+              && reader.f32(&nodes[i].x)
+              && reader.f32(&nodes[i].y);
+            if (ok && dimensions >= 3) {
+                ok = reader.f32(&nodes[i].z);
+            }
+            ok = ok && reader.f32(&nodes[i].cost);
+            for (uint32_t f = 0; ok && f < field_stride; f++) {
+                ok = reader.f32(&node_fields[(size_t)i * field_stride + f]);
+            }
+        }
+        if (!ok && error != nullptr) *error = "node chunk is short";
+    }
+
+    else if (memcmp(tag, RRTVIS_TAG_EDGEGEO, 8) == 0) {
+        ChunkReader reader(payload.data(), payload.size());
+        uint32_t count = 0;
+        ok = reader.u32(&count);
+        // Each edge carries at least its node index and point count, whatever its geometry.
+        if (ok && (uint64_t)count * (2 * sizeof(uint32_t)) > reader.remaining()) {
+            if (error != nullptr) *error = "edge chunk declares more edges than it holds";
+            ok = false;
+        }
+        if (ok) edges.resize(count);
+        for (uint32_t i = 0; ok && i < count; i++) {
+            uint32_t points = 0;
+            ok = reader.i32(&edges[i].node) && reader.u32(&points);
+            if (ok && (uint64_t)points * dimensions * sizeof(float) > reader.remaining()) {
+                ok = false;
+            }
+            if (ok) {
+                edges[i].first_point = (uint32_t)(edge_points.size() / (size_t)dimensions);
+                edges[i].point_count = points;
+                size_t first = edge_points.size();
+                edge_points.resize(first + (size_t)points * (size_t)dimensions);
+                ok = points == 0 || reader.raw(&edge_points[first],
+                                               (size_t)points * dimensions * sizeof(float));
+            }
+        }
+        if (!ok && error != nullptr) *error = "edge geometry chunk is short";
+    }
+
+    else if (memcmp(tag, RRTVIS_TAG_BOXES, 8) == 0) {
+        ChunkReader reader(payload.data(), payload.size());
+        uint32_t count = 0;
+        ok = reader.u32(&count);
+        if (ok && (uint64_t)count * 6 * sizeof(float) > reader.remaining()) {
+            if (error != nullptr) *error = "box chunk declares more boxes than it holds";
+            ok = false;
+        }
+        if (ok) {
+            boxes.resize((size_t)count * 6);
+            ok = boxes.empty() || reader.raw(boxes.data(), boxes.size() * sizeof(float));
+        }
+    }
+
+    else if (memcmp(tag, RRTVIS_TAG_PATH, 8) == 0) {
+        ChunkReader reader(payload.data(), payload.size());
+        uint32_t count = 0;
+        ok = reader.u32(&count);
+        if (ok && (uint64_t)count * sizeof(int32_t) > reader.remaining()) {
+            if (error != nullptr) *error = "path chunk declares more nodes than it holds";
+            ok = false;
+        }
+        if (ok) path.resize(count);
+        for (uint32_t i = 0; ok && i < count; i++) {
+            ok = reader.i32(&path[i]);
+        }
+        if (!ok && error != nullptr) *error = "path chunk is short";
+    }
+
+
+    return ok;
+}
+
 bool VisData::load(const std::string& filename, std::string* error) {
     meta.clear();
     fields.clear();
@@ -296,139 +442,7 @@ bool VisData::load(const std::string& filename, std::string* error) {
         }
         if (!ok) break;
 
-        if (memcmp(tag, RRTVIS_TAG_META, 8) == 0) {
-            std::vector<std::string> lines = textLines(payload.data(), payload.size());
-            for (size_t i = 0; i < lines.size(); i++) {
-                size_t split = lines[i].find('=');
-                if (split != std::string::npos) {
-                    meta[trim(lines[i].substr(0, split))] = trim(lines[i].substr(split + 1));
-                }
-            }
-            // Needed before the node and edge chunks can be sized, and META is written first.
-            dimensions = (int)metaNumber("dimensions", 2);
-            if (dimensions < 2) dimensions = 2;
-            if (dimensions > 3) dimensions = 3;
-        }
-
-        else if (memcmp(tag, RRTVIS_TAG_FIELDS, 8) == 0) {
-            std::vector<std::string> lines = textLines(payload.data(), payload.size());
-            for (size_t i = 0; i < lines.size(); i++) {
-                VisField field;
-                std::istringstream parts(lines[i]);
-                std::getline(parts, field.name, '\t');
-                std::getline(parts, field.unit, '\t');
-                std::getline(parts, field.kind, '\t');
-                if (field.kind.empty()) field.kind = "scalar";
-                fields.push_back(field);
-            }
-        }
-
-        else if (memcmp(tag, RRTVIS_TAG_MAPRGBA, 8) == 0) {
-            ChunkReader reader(payload.data(), payload.size());
-            uint32_t width = 0;
-            uint32_t height = 0;
-            ok = reader.u32(&width) && reader.u32(&height);
-            if (ok && (uint64_t)width * height * 4 > reader.remaining()) {
-                if (error != nullptr) *error = "map image chunk is short";
-                ok = false;
-            }
-            if (ok) {
-                map_width = (int)width;
-                map_height = (int)height;
-                map_rgba.resize((size_t)width * height * 4);
-                ok = map_rgba.empty() || reader.raw(map_rgba.data(), map_rgba.size());
-            }
-        }
-
-        else if (memcmp(tag, RRTVIS_TAG_NODES, 8) == 0) {
-            ChunkReader reader(payload.data(), payload.size());
-            uint32_t count = 0;
-            ok = reader.u32(&count) && reader.u32(&field_stride);
-            // A node record is two int32s, three floats and one float per field.  Refusing a count
-            // the payload cannot hold stops a damaged header from asking for an allocation sized
-            // by a number nothing has corroborated.
-            uint64_t record_bytes = (uint64_t)(3 + dimensions) * sizeof(uint32_t)
-                                  + (uint64_t)field_stride * sizeof(float);
-            if (ok && (uint64_t)count * record_bytes > reader.remaining()) {
-                if (error != nullptr) *error = "node chunk declares more nodes than it holds";
-                ok = false;
-            }
-            if (ok) {
-                nodes.resize(count);
-                node_fields.resize((size_t)count * field_stride);
-            }
-            for (uint32_t i = 0; ok && i < count; i++) {
-                ok = reader.i32(&nodes[i].id)
-                  && reader.i32(&nodes[i].parent)
-                  && reader.f32(&nodes[i].x)
-                  && reader.f32(&nodes[i].y);
-                if (ok && dimensions >= 3) {
-                    ok = reader.f32(&nodes[i].z);
-                }
-                ok = ok && reader.f32(&nodes[i].cost);
-                for (uint32_t f = 0; ok && f < field_stride; f++) {
-                    ok = reader.f32(&node_fields[(size_t)i * field_stride + f]);
-                }
-            }
-            if (!ok && error != nullptr) *error = "node chunk is short";
-        }
-
-        else if (memcmp(tag, RRTVIS_TAG_EDGEGEO, 8) == 0) {
-            ChunkReader reader(payload.data(), payload.size());
-            uint32_t count = 0;
-            ok = reader.u32(&count);
-            // Each edge carries at least its node index and point count, whatever its geometry.
-            if (ok && (uint64_t)count * (2 * sizeof(uint32_t)) > reader.remaining()) {
-                if (error != nullptr) *error = "edge chunk declares more edges than it holds";
-                ok = false;
-            }
-            if (ok) edges.resize(count);
-            for (uint32_t i = 0; ok && i < count; i++) {
-                uint32_t points = 0;
-                ok = reader.i32(&edges[i].node) && reader.u32(&points);
-                if (ok && (uint64_t)points * dimensions * sizeof(float) > reader.remaining()) {
-                    ok = false;
-                }
-                if (ok) {
-                    edges[i].first_point = (uint32_t)(edge_points.size() / (size_t)dimensions);
-                    edges[i].point_count = points;
-                    size_t first = edge_points.size();
-                    edge_points.resize(first + (size_t)points * (size_t)dimensions);
-                    ok = points == 0 || reader.raw(&edge_points[first],
-                                                   (size_t)points * dimensions * sizeof(float));
-                }
-            }
-            if (!ok && error != nullptr) *error = "edge geometry chunk is short";
-        }
-
-        else if (memcmp(tag, RRTVIS_TAG_BOXES, 8) == 0) {
-            ChunkReader reader(payload.data(), payload.size());
-            uint32_t count = 0;
-            ok = reader.u32(&count);
-            if (ok && (uint64_t)count * 6 * sizeof(float) > reader.remaining()) {
-                if (error != nullptr) *error = "box chunk declares more boxes than it holds";
-                ok = false;
-            }
-            if (ok) {
-                boxes.resize((size_t)count * 6);
-                ok = boxes.empty() || reader.raw(boxes.data(), boxes.size() * sizeof(float));
-            }
-        }
-
-        else if (memcmp(tag, RRTVIS_TAG_PATH, 8) == 0) {
-            ChunkReader reader(payload.data(), payload.size());
-            uint32_t count = 0;
-            ok = reader.u32(&count);
-            if (ok && (uint64_t)count * sizeof(int32_t) > reader.remaining()) {
-                if (error != nullptr) *error = "path chunk declares more nodes than it holds";
-                ok = false;
-            }
-            if (ok) path.resize(count);
-            for (uint32_t i = 0; ok && i < count; i++) {
-                ok = reader.i32(&path[i]);
-            }
-            if (!ok && error != nullptr) *error = "path chunk is short";
-        }
+        ok = applyChunk(tag, payload.data(), payload.size(), error);
 
         // Any other tag belongs to a state space this build does not know about; its payload has
         // already been consumed, so skipping it costs nothing.

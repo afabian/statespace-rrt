@@ -68,6 +68,11 @@ class VisData {
 
 public:
     bool load(const std::string& filename, std::string* error);
+
+    // Applies one chunk from any source.  The file reader and the live stream both use it, so the
+    // parsers and their bounds checks exist once rather than once per transport.  An unrecognised
+    // tag succeeds without doing anything, which is what lets a state space add its own.
+    bool applyChunk(const char tag[8], const uint8_t* payload, size_t bytes, std::string* error);
     bool save(const std::string& filename, std::string* error) const;
 
     // meta carries scenario description and the pixel-to-plot mapping.  Documented keys:
