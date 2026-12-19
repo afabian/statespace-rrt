@@ -76,10 +76,8 @@ add_executable(main
         statespace/3d/State3D.h
         statespace/3d/State3DMath.cpp
         statespace/3d/State3DMath.h
-        statespace/3d/Map3DVis.cpp
         statespace/3d/Map3D.cpp
         statespace/3d/Map3D.h
-        statespace/3d/Map3DRender.h
         statespace/floater/StateFloater.cpp
         statespace/floater/StateFloater.h
         statespace/floater/StateFloaterMath.cpp
@@ -209,6 +207,5 @@ add_executable(unit_tests
         statespace/3d/State3D.cpp
         statespace/3d/State3DMath.cpp
         statespace/3d/Map3D.cpp
-        statespace/3d/Map3DVis.cpp
 )
 target_link_libraries(unit_tests ${PNG_LIBRARY})

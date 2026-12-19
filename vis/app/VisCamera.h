@@ -23,6 +23,10 @@ public:
     // Set from the file's plot_y_up key.  When true, larger plot y draws higher up the window.
     bool flip_y = false;
 
+    // Vertical field of view of the orbit projection.  Shared because framing a scene has to solve
+    // for the same angle the projection uses, and the two drifting apart is what makes a fit miss.
+    static constexpr double FIELD_OF_VIEW_RAD = 0.8;
+
     // A three-dimensional run gets an orbit camera instead of pan and zoom, because there is no
     // single plane to pan across.  The parameters below are ignored unless this is set.
     bool orbit = false;

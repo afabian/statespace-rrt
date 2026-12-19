@@ -57,11 +57,12 @@ int pixelIndex(double value, double origin, double step) {
     return index;
 }
 
-void crossMark(VisGeometry& out, float x, float y, float size, uint32_t color) {
-    out.segment(x - size, y, x + size, y, color);
-    out.segment(x, y - size, x, y + size, color);
-    out.segment(x - size, y - size, x + size, y + size, color);
-    out.segment(x - size, y + size, x + size, y - size, color);
+void crossMark(VisGeometry& out, float x, float y, float z, float size, uint32_t color) {
+    out.segment(x - size, y, z, x + size, y, z, color);
+    out.segment(x, y - size, z, x, y + size, z, color);
+    out.segment(x, y, z - size, x, y, z + size, color);
+    out.segment(x - size, y - size, z, x + size, y + size, z, color);
+    out.segment(x - size, y + size, z, x + size, y - size, z, color);
 }
 
 }
@@ -278,7 +279,7 @@ void VisApp::rebuildGraphGeometry() {
 
     points.reserveVertices(data.nodes.size());
     for (size_t i = 0; i < data.nodes.size(); i++) {
-        points.point(data.nodes[i].x, data.nodes[i].y, colorForNode((int)i));
+        points.point(data.nodes[i].x, data.nodes[i].y, data.nodes[i].z, colorForNode((int)i));
     }
 
     size_t arc_vertices = 0;
@@ -296,15 +297,14 @@ void VisApp::rebuildGraphGeometry() {
         }
         uint32_t color = colorForNode(node);
 
-        size_t first = (size_t)edge.first_point * 2;
-        if (first + (size_t)edge.point_count * 2 <= data.edge_points.size()) {
-            arcs.polyline2d(&data.edge_points[first], edge.point_count, color);
-        }
+        appendEdge(arcs, (int32_t)i, color);
 
         int parent = data.nodes[(size_t)node].parent;
         if (parent >= 0 && parent < (int)data.nodes.size()) {
             chords.segment(data.nodes[(size_t)parent].x, data.nodes[(size_t)parent].y,
-                           data.nodes[(size_t)node].x, data.nodes[(size_t)node].y, color);
+                           data.nodes[(size_t)parent].z,
+                           data.nodes[(size_t)node].x, data.nodes[(size_t)node].y,
+                           data.nodes[(size_t)node].z, color);
         }
     }
 
@@ -322,13 +322,7 @@ void VisApp::rebuildPathGeometry() {
             continue;
         }
         int32_t index = node < (int)data.edge_of_node.size() ? data.edge_of_node[(size_t)node] : -1;
-        if (index >= 0) {
-            const VisEdge& edge = data.edges[(size_t)index];
-            size_t first = (size_t)edge.first_point * 2;
-            if (first + (size_t)edge.point_count * 2 <= data.edge_points.size()) {
-                geometry.polyline2d(&data.edge_points[first], edge.point_count, COLOR_PATH);
-            }
-        }
+        appendEdge(geometry, index, COLOR_PATH);
     }
     path_lines.upload(geometry);
 }
@@ -339,13 +333,7 @@ void VisApp::rebuildSelectionGeometry() {
     size_t steps = 0;
     while (node >= 0 && node < (int)data.nodes.size() && steps <= data.nodes.size()) {
         int32_t index = node < (int)data.edge_of_node.size() ? data.edge_of_node[(size_t)node] : -1;
-        if (index >= 0) {
-            const VisEdge& edge = data.edges[(size_t)index];
-            size_t first = (size_t)edge.first_point * 2;
-            if (first + (size_t)edge.point_count * 2 <= data.edge_points.size()) {
-                geometry.polyline2d(&data.edge_points[first], edge.point_count, COLOR_SELECTION);
-            }
-        }
+        appendEdge(geometry, index, COLOR_SELECTION);
         node = data.nodes[(size_t)node].parent;
         steps++;
     }
@@ -363,10 +351,12 @@ void VisApp::rebuildMarkerGeometry() {
     int start = (int)data.metaNumber("start_node", -1);
     int goal = (int)data.metaNumber("goal_node", -1);
     if (start >= 0 && start < (int)data.nodes.size()) {
-        crossMark(geometry, data.nodes[(size_t)start].x, data.nodes[(size_t)start].y, size, COLOR_START);
+        crossMark(geometry, data.nodes[(size_t)start].x, data.nodes[(size_t)start].y,
+                  data.nodes[(size_t)start].z, size, COLOR_START);
     }
     if (goal >= 0 && goal < (int)data.nodes.size()) {
-        crossMark(geometry, data.nodes[(size_t)goal].x, data.nodes[(size_t)goal].y, size, COLOR_GOAL);
+        crossMark(geometry, data.nodes[(size_t)goal].x, data.nodes[(size_t)goal].y,
+                  data.nodes[(size_t)goal].z, size, COLOR_GOAL);
     }
 
     marker_lines.upload(geometry);
@@ -400,6 +390,23 @@ void VisApp::rebuildBoxGeometry() {
     }
 
     box_lines.upload(geometry);
+}
+
+void VisApp::appendEdge(VisGeometry& out, int32_t edge_index, uint32_t color) const {
+    if (edge_index < 0 || edge_index >= (int32_t)data.edges.size()) {
+        return;
+    }
+    const VisEdge& edge = data.edges[(size_t)edge_index];
+    size_t stride = (size_t)data.dimensions;
+    size_t first = (size_t)edge.first_point * stride;
+    if (first + (size_t)edge.point_count * stride <= data.edge_points.size()) {
+        if (stride >= 3) {
+            out.polyline(&data.edge_points[first], edge.point_count, color);
+        }
+        else {
+            out.polyline2d(&data.edge_points[first], edge.point_count, color);
+        }
+    }
 }
 
 void VisApp::rebuildOverlay(int index) {

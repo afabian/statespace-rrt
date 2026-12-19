@@ -18,7 +18,6 @@
 #include "statespace/3d/State3D.h"
 #include "statespace/3d/State3DMath.h"
 #include "statespace/3d/Map3D.h"
-#include "statespace/3d/Map3DRender.h"
 #include "statespace/3d/State3DVisTraits.h"
 
 #include "statespace/floater/StateFloater.h"
@@ -221,27 +220,9 @@ void run_3d(const Scenario& scenario, const Options& opt) {
                  scenario.number("goal.z", 0));
     RunSettings settings = configure_engine(rrt, scenario, opt, &start, &goal);
 
-    // 3D is the one state space the interactive viewer cannot show, so it keeps a renderer.  It
-    // runs from here rather than from inside the engine: the engine offers a labelled progress
-    // callback and knows nothing about what a caller does with it.
-    std::string directory = prepare_run_directory(scenario, opt, settings);
-    std::string output = directory + "/scene/";
-    int width = (int)scenario.number("render.width", 640);
-    int height = (int)scenario.number("render.height", 480);
-    if (opt.debugOutputOr(true)) {
-        mkpath(output.c_str(), 0755);
-        rrt.configureProgressCallback([&](const std::string& label) {
-            map.configureVis(width, height);
-            map3dRenderRun(&rrt, &map, output + label);
-        });
-    }
-
     auto began = high_resolution_clock::now();
     rrt.run();
     double elapsed_s = duration_cast<milliseconds>(high_resolution_clock::now() - began).count() / 1000.0;
-    if (opt.debugOutputOr(true)) {
-        map.renderFinalVis(output + "video");
-    }
     report(scenario, rrt);
     // No image to embed: a 3D map is geometry, and the trait hands the obstacle boxes over instead.
     finish_run(&rrt, &state_math, scenario, opt, settings, elapsed_s, "", 0, 0, 1, 1, 2);

@@ -69,6 +69,10 @@ private:
     void rebuildSelectionGeometry();
     void rebuildMarkerGeometry();
     void rebuildBoxGeometry();
+    // Appends one edge's stored geometry, reading two or three coordinates per point according to
+    // the run.  Every caller went through the two-coordinate helper before, which silently dropped
+    // the third and drew a three-dimensional tree flat.
+    void appendEdge(VisGeometry& out, int32_t edge_index, uint32_t color) const;
     void rebuildOverlay(int index);
     void rebuildAllOverlays();
 

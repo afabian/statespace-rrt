@@ -108,8 +108,11 @@ void VisCamera::fitOrbit(double x_min, double y_min, double z_min,
     if (!(span > 0)) {
         span = 1;
     }
-    // Far enough back that the whole diagonal fits the vertical field of view, plus the margin.
-    distance = span * (1.0 + margin_fraction);
+    // Far enough back that a sphere enclosing the scene fits the field of view.  Using the
+    // diagonal as the distance directly, which is the obvious thing to write, frames it far too
+    // tightly: at this angle the visible height at that range is smaller than the diagonal itself.
+    double half_angle = FIELD_OF_VIEW_RAD * 0.5;
+    distance = (span * 0.5) / sin(half_angle) * (1.0 + margin_fraction);
 }
 
 void VisCamera::orbitPixels(float dx, float dy) {
@@ -215,7 +218,6 @@ void VisCamera::clipMatrix(float out[16], float window_w, float window_h) const 
 
         // The near plane scales with the distance so that a scene framed at any size keeps usable
         // depth precision; a fixed near plane at this range would z-fight.
-        const double FIELD_OF_VIEW_RAD = 0.8;
         double aspect = (window_w > 1 && window_h > 1) ? (double)window_w / window_h : 1.0;
         double near_plane = distance * 0.01 + 1e-3;
         double far_plane = distance * 10.0 + 1.0;

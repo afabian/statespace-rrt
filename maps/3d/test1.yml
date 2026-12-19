@@ -1,5 +1,5 @@
-# A 3D run through a box of axis-aligned obstacles.  This is the one state space the interactive
-# viewer cannot show, so it still writes its own HTML scene per frame.
+# A 3D run through a box of axis-aligned obstacles.  Viewed in rrtvis like every other scenario;
+# it is the one that gets an orbit camera rather than pan and zoom.
 name: 3d
 statespace: 3d
 map: test1.txt
@@ -25,7 +25,3 @@ engine:
 
 math:
   cost_scale: 1
-
-render:
-  width: 640
-  height: 480

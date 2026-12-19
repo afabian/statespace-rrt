@@ -42,3 +42,10 @@ Map3D::Map3D(std::string datafile) {
 
     fclose(fp);
 }
+
+// The planning extent, which is the map border.  It lived in the renderer, so deleting that took it
+// with it; it is map data and belongs here.
+void Map3D::getBounds(State3D *minimums, State3D *maximums) {
+    *minimums = border.bound_lower;
+    *maximums = border.bound_upper;
+}
