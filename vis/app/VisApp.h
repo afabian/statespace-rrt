@@ -68,6 +68,7 @@ private:
     void rebuildPathGeometry();
     void rebuildSelectionGeometry();
     void rebuildMarkerGeometry();
+    void rebuildBoxGeometry();
     void rebuildOverlay(int index);
     void rebuildAllOverlays();
 
@@ -97,6 +98,7 @@ private:
     VisVertexBuffer path_lines;
     VisVertexBuffer selection_lines;
     VisVertexBuffer marker_lines;
+    VisVertexBuffer box_lines;
     VisVertexBuffer overlay_buffers[VIS_MAX_OVERLAYS];
 
     // Per-node topology the file does not carry, derived once on load.
@@ -120,6 +122,7 @@ private:
     bool show_nodes = true;
     bool show_path = true;
     bool show_markers = true;
+    bool show_boxes = true;
     bool show_selection = true;
     unsigned char overlay_on[VIS_MAX_OVERLAYS] = { 0 };
 
@@ -144,6 +147,11 @@ private:
     float mouse_plot_x = 0;
     float mouse_plot_y = 0;
     bool mouse_over_plot = false;
+
+    // The window size the last frame used, so picking can project through the same matrix the
+    // renderer did rather than keeping its own idea of the transform.
+    float window_width = 1;
+    float window_height = 1;
 
     float panel_width = 340.0f;
     float pixel_scale = 1.0f;

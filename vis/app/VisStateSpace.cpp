@@ -4,6 +4,7 @@
 VisStateSpaceExt* visCreate2DExt();
 VisStateSpaceExt* visCreateRacerExt();
 VisStateSpaceExt* visCreateFloaterExt();
+VisStateSpaceExt* visCreate3DExt();
 
 void VisStateSpaceExt::describeNode(const VisData&, int, std::vector<std::string>&) const {}
 void VisStateSpaceExt::describeRun(const VisData&, std::vector<std::string>&) const {}
@@ -40,6 +41,9 @@ VisStateSpaceExt* visCreateStateSpaceExt(const std::string& statespace) {
     }
     else if (statespace == "floater") {
         ext = visCreateFloaterExt();
+    }
+    else if (statespace == "3d") {
+        ext = visCreate3DExt();
     }
     else {
         ext = new VisUnknownExt(statespace);

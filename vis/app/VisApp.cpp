@@ -75,6 +75,8 @@ bool VisApp::load(const std::string& filename, std::string* error) {
     ext = visCreateStateSpaceExt(data.metaString("statespace", ""));
 
     camera.flip_y = data.metaNumber("plot_y_up", 0) != 0;
+    // Three coordinates means there is no single plane to pan across, so the camera orbits.
+    camera.orbit = data.dimensions >= 3;
 
     deriveTopology();
     deriveRanges();
@@ -186,6 +188,7 @@ bool VisApp::initGraphics(std::string* error) {
     rebuildGraphGeometry();
     rebuildPathGeometry();
     rebuildMarkerGeometry();
+    rebuildBoxGeometry();
     rebuildAllOverlays();
     return true;
 }
@@ -194,6 +197,7 @@ void VisApp::shutdownGraphics() {
     for (int i = 0; i < VIS_MAX_OVERLAYS; i++) {
         overlay_buffers[i].release();
     }
+    box_lines.release();
     marker_lines.release();
     selection_lines.release();
     path_lines.release();
@@ -368,6 +372,36 @@ void VisApp::rebuildMarkerGeometry() {
     marker_lines.upload(geometry);
 }
 
+// Twelve edges per obstacle box.  Drawn as a wireframe rather than solid, because a solid box
+// hides the part of the tree behind it, which is usually the part worth looking at.
+void VisApp::rebuildBoxGeometry() {
+    VisGeometry geometry;
+    const uint32_t EDGE = visRGBA(120, 140, 170, 220);
+
+    for (size_t at = 0; at + 5 < data.boxes.size(); at += 6) {
+        float lo[3] = { data.boxes[at], data.boxes[at + 1], data.boxes[at + 2] };
+        float hi[3] = { data.boxes[at + 3], data.boxes[at + 4], data.boxes[at + 5] };
+
+        // The eight corners, indexed so that bit 0 is x, bit 1 is y and bit 2 is z.  Two corners
+        // are joined by an edge when they differ in exactly one bit.
+        for (int corner = 0; corner < 8; corner++) {
+            for (int axis = 0; axis < 3; axis++) {
+                int other = corner ^ (1 << axis);
+                if (other > corner) {
+                    float a[3], b[3];
+                    for (int i = 0; i < 3; i++) {
+                        a[i] = (corner & (1 << i)) ? hi[i] : lo[i];
+                        b[i] = (other & (1 << i)) ? hi[i] : lo[i];
+                    }
+                    geometry.segment(a[0], a[1], a[2], b[0], b[1], b[2], EDGE);
+                }
+            }
+        }
+    }
+
+    box_lines.upload(geometry);
+}
+
 void VisApp::rebuildOverlay(int index) {
     if (index < 0 || index >= VIS_MAX_OVERLAYS || ext == nullptr) {
         return;
@@ -386,24 +420,30 @@ void VisApp::rebuildAllOverlays() {
 }
 
 int VisApp::pickNode(float mouse_x, float mouse_y) const {
-    double plot_x = 0;
-    double plot_y = 0;
-    camera.screenToPlot(mouse_x * pixel_scale, mouse_y * pixel_scale, &plot_x, &plot_y);
+    // Projected through the same transform the renderer used, rather than inverted into plot
+    // space: inverting is ill-defined for a perspective view, and projecting works unchanged in
+    // both modes.  A linear scan is enough; 200k nodes is well under a millisecond.
+    float want_x = mouse_x * pixel_scale;
+    float want_y = mouse_y * pixel_scale;
+    const float REACH_PIXELS = 14.0f;
 
-    // A fixed pixel radius, converted to plot units, so the grab area feels the same at every
-    // zoom.  A linear scan is enough: 200k nodes is well under a millisecond and a spatial index
-    // would have to be rebuilt for a file that never changes.
-    double reach = 14.0 * camera.scale;
-    double best = reach * reach;
+    float best = REACH_PIXELS * REACH_PIXELS;
     int found = -1;
 
     for (size_t i = 0; i < data.nodes.size(); i++) {
-        double dx = data.nodes[i].x - plot_x;
-        double dy = data.nodes[i].y - plot_y;
-        double distance = dx * dx + dy * dy;
-        if (distance < best) {
-            best = distance;
-            found = (int)i;
+        float screen_x = 0;
+        float screen_y = 0;
+        bool visible = false;
+        camera.project(data.nodes[i].x, data.nodes[i].y, data.nodes[i].z,
+                       window_width, window_height, &screen_x, &screen_y, &visible);
+        if (visible) {
+            float dx = screen_x - want_x;
+            float dy = screen_y - want_y;
+            float distance = dx * dx + dy * dy;
+            if (distance < best) {
+                best = distance;
+                found = (int)i;
+            }
         }
     }
     return found;
@@ -423,17 +463,32 @@ void VisApp::applyFit() {
     float x_min = 0, y_min = 0, z_min = 0;
     float x_max = 1, y_max = 1, z_max = 1;
     data.plotBounds(&x_min, &y_min, &z_min, &x_max, &y_max, &z_max);
-    camera.fit(x_min, y_min, x_max, y_max, 0.04);
+    if (camera.orbit) {
+        camera.fitOrbit(x_min, y_min, z_min, x_max, y_max, z_max, 0.15);
+    }
+    else {
+        camera.fit(x_min, y_min, x_max, y_max, 0.04);
+    }
 }
 
 void VisApp::handleWheel(float mouse_x, float mouse_y, float ticks) {
     if (ticks != 0) {
-        camera.zoomAt(mouse_x * pixel_scale, mouse_y * pixel_scale, pow(1.18, ticks));
+        if (camera.orbit) {
+            camera.dollyBy(pow(1.18, ticks));
+        }
+        else {
+            camera.zoomAt(mouse_x * pixel_scale, mouse_y * pixel_scale, pow(1.18, ticks));
+        }
     }
 }
 
 void VisApp::handleDrag(float dx, float dy) {
-    camera.panPixels(dx * pixel_scale, dy * pixel_scale);
+    if (camera.orbit) {
+        camera.orbitPixels(dx * pixel_scale, dy * pixel_scale);
+    }
+    else {
+        camera.panPixels(dx * pixel_scale, dy * pixel_scale);
+    }
 }
 
 void VisApp::handleClick(float mouse_x, float mouse_y) {
@@ -473,6 +528,8 @@ void VisApp::handleKey(int sdl_keycode) {
 }
 
 void VisApp::render(int window_w, int window_h) {
+    window_width = (float)window_w;
+    window_height = (float)window_h;
     camera.setView(panel_width * pixel_scale, 0,
                    (float)window_w - panel_width * pixel_scale, (float)window_h);
 
@@ -490,7 +547,15 @@ void VisApp::render(int window_w, int window_h) {
     canvas.setTransform(matrix);
 
     glViewport(0, 0, window_w, window_h);
-    glDisable(GL_DEPTH_TEST);
+    // Depth only matters when the view can see one part of the scene through another, which is to
+    // say when it is orbiting.  A flat plot draws in layer order on purpose.
+    if (camera.orbit) {
+        glEnable(GL_DEPTH_TEST);
+        glClear(GL_DEPTH_BUFFER_BIT);
+    }
+    else {
+        glDisable(GL_DEPTH_TEST);
+    }
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glEnable(GL_PROGRAM_POINT_SIZE);
@@ -538,6 +603,9 @@ void VisApp::render(int window_w, int window_h) {
     }
     if (show_markers) {
         canvas.drawGeometry(marker_lines, GL_LINES, 2.0f, 1.0f);
+    }
+    if (show_boxes) {
+        canvas.drawGeometry(box_lines, GL_LINES, 1.0f, 1.0f);
     }
 
     glDisable(GL_SCISSOR_TEST);
@@ -597,6 +665,9 @@ void VisApp::uiLayers() {
     ImGui::Checkbox("Final path", &show_path);
     ImGui::Checkbox("Selected branch", &show_selection);
     ImGui::Checkbox("Start and goal", &show_markers);
+    if (!data.boxes.empty()) {
+        ImGui::Checkbox("Obstacles", &show_boxes);
+    }
 
     if (ext != nullptr && ext->overlayCount() > 0) {
         ImGui::Spacing();
@@ -809,7 +880,12 @@ void VisApp::uiRun() {
     ImGui::Separator();
     ImGui::Text("segments drawn: %d", (int)drawn_segments);
     ImGui::Text("scale: %.4g units/px", camera.scale);
-    if (mouse_over_plot) {
+    if (camera.orbit) {
+        ImGui::Text("orbit: %.0f deg az, %.0f deg el", camera.azimuth_rad * 57.2957795,
+                    camera.elevation_rad * 57.2957795);
+        ImGui::Text("distance: %.4g", camera.distance);
+    }
+    else if (mouse_over_plot) {
         ImGui::Text("cursor: %.2f, %.2f", mouse_plot_x, mouse_plot_y);
     }
     else {

@@ -23,6 +23,16 @@ public:
     // Set from the file's plot_y_up key.  When true, larger plot y draws higher up the window.
     bool flip_y = false;
 
+    // A three-dimensional run gets an orbit camera instead of pan and zoom, because there is no
+    // single plane to pan across.  The parameters below are ignored unless this is set.
+    bool orbit = false;
+    double azimuth_rad = 0.7;
+    double elevation_rad = 0.5;
+    double distance = 10;
+    double target_x = 0;
+    double target_y = 0;
+    double target_z = 0;
+
     // Current view rectangle in window pixels.
     float view_x = 0;
     float view_y = 0;
@@ -30,6 +40,24 @@ public:
     float view_h = 1;
 
     void setView(float x, float y, float w, float h);
+
+    // Frames a three-dimensional box, setting the orbit target and distance.
+    void fitOrbit(double x_min, double y_min, double z_min,
+                  double x_max, double y_max, double z_max, double margin_fraction);
+
+    // Turns a drag into a change of viewing angle rather than a pan.
+    void orbitPixels(float dx, float dy);
+    // Moves the eye towards or away from the target.
+    void dollyBy(double factor);
+
+    // Where a point lands on screen, through whichever transform is in force.  visible is false for
+    // a point behind the eye, which has no meaningful screen position.  This is what picking uses,
+    // so that it works the same in both modes.
+    void project(double plot_x, double plot_y, double plot_z, float window_w, float window_h,
+                 float* screen_x, float* screen_y, bool* visible) const;
+
+    // Where the eye is, for the detail panel and for depth sorting decisions.
+    void eyePosition(double* x, double* y, double* z) const;
 
     void plotToScreen(double plot_x, double plot_y, float* screen_x, float* screen_y) const;
     void screenToPlot(float screen_x, float screen_y, double* plot_x, double* plot_y) const;

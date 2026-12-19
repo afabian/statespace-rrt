@@ -145,6 +145,7 @@ if(SDL2_FOUND AND OPENGL_FOUND)
             vis/app/VisStateSpace2D.cpp
             vis/app/VisStateSpaceRacer.cpp
             vis/app/VisStateSpaceFloater.cpp
+            vis/app/VisStateSpace3D.cpp
             third_party/imgui/imgui.cpp
             third_party/imgui/imgui_draw.cpp
             third_party/imgui/imgui_tables.cpp
