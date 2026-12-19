@@ -18,6 +18,12 @@ engine:
   goal_threshold_pct: 10
   goal_bias_pct: 0
   allow_costly_nodes: false
+  # Two, and measured rather than assumed.  A convergence audit reported that 12.6 percent of nodes
+  # still had a cheaper parent available here, and at 5000 samples raising the ceiling did improve
+  # the result, from 4.87223 to 4.73206.  At the 20001 samples this scenario actually runs it buys
+  # nothing: the cost is 4.24633 either way and the run takes 987 seconds instead of 362.  Rewiring
+  # keeps finding cheaper parents for individual nodes without those nodes being on the path to the
+  # goal, so "nodes with a better parent available" is not the same measure as "the answer improves".
   rewire_passes: 2
   rewire_neighborhood_pct: 5
 

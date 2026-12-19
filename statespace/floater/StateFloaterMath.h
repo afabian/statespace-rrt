@@ -38,6 +38,12 @@ public:
     bool edgeInObstacle(StateFloater* source, StateFloater* dest);
 
     float edgeCost(StateFloater* source, StateFloater* dest, StateFloater* dest_updated=nullptr);
+    // A value that cannot exceed edgeCost, so rewiring can discard a candidate without paying the
+    // motion solver.  Cost here is the integral of |acceleration| over the edge, and the integral
+    // of a magnitude is at least the magnitude of the integral, which is exactly the change in
+    // velocity the edge has to deliver.  Without this hook every candidate in the neighbourhood
+    // paid for a full solve, which is why the scenario could only afford two rewiring passes.
+    float edgeCostLowerBound(StateFloater* source, StateFloater* dest);
 
     void edgePath(StateFloater *source, StateFloater *dest, float t[], float p[], float a[], int pointCount);
 

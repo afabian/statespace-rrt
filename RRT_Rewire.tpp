@@ -54,23 +54,30 @@ void RRT<State, StateMath>::set_parent(Node<State>* child, Node<State>* parent) 
 }
 
 template<class State, class StateMath>
-void RRT<State, StateMath>::rewireAll() {
+int RRT<State, StateMath>::rewireAll() {
+    int rewired = 0;
     build_child_index();
     for (Node<State>* node = graph.first(); node != nullptr; node = node->next) {
-        rewireNode(node);
+        if (rewireNode(node)) {
+            rewired++;
+        }
         status_advance(1);
     }
-    rewireNode(&goal);
+    if (rewireNode(&goal)) {
+        rewired++;
+    }
+    return rewired;
 }
 
 // look for lower-cost parents than the node's current parent.
 // if one is found, make it the nodes parent and then recalculate the node and its childrens' costs.
 template<class State, class StateMath>
-void RRT<State, StateMath>::rewireNode(Node<State> *target) {
+bool RRT<State, StateMath>::rewireNode(Node<State> *target) {
     // Only the tree root is exempt.  This used to skip any node with a null parent, which also
     // caught a goal that sampling never connected, making rewireAll()'s rewireNode(&goal) a
     // no-op in exactly the case it exists for.  start needs no such guard of its own: its cost
     // is 0 and edge costs are non-negative, so new_cost < target->cost can never hold for it.
+    bool rewired = false;
     if (target != start) {
         for (Node<State>* node = graph.first(); node != nullptr; node = node->next) {
             float approx_distance = state_math->approx_distance(&node->state, &target->state);
@@ -87,6 +94,7 @@ void RRT<State, StateMath>::rewireNode(Node<State> *target) {
                         if (new_cost < target->cost) {
                             if (!state_math->edgeInObstacle(&node->state, &target->state)) {
                                 set_parent(target, node);
+                                rewired = true;
                                 if (std::isinf(target->cost)) {
                                     // First attachment: there is no finite previous cost to take
                                     // a delta from, and new_cost - INFINITY would make every cost
@@ -105,6 +113,7 @@ void RRT<State, StateMath>::rewireNode(Node<State> *target) {
             }
         }
     }
+    return rewired;
 }
 
 template<class State, class StateMath>

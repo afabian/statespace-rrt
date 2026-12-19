@@ -107,7 +107,10 @@ public:
     // be handed it separately.
     Node<State>* goalNode();
     void printFinalPath(std::ostream& out);
-    void rewireAll();
+    // Returns how many nodes it moved to a cheaper parent.  Zero means the tree is converged for
+    // this neighbourhood threshold: a pass that changes nothing cannot enable anything for the
+    // next one either, so there is nothing left to find.
+    int rewireAll();
 
 private:
     // Naming convention: camelCase for the public API and for anything a plug-in or caller
@@ -116,7 +119,7 @@ private:
     float calc_goal_distance_threshold();
     float calc_neighborhood_distance_threshold();
     void delete_high_cost_nodes(float cost_threshold);
-    void rewireNode(Node<State>* target);
+    bool rewireNode(Node<State>* target);
     void addRandomSampleConcurrent();
     void noteAbandonedSample();
     void runSamplingParallel();

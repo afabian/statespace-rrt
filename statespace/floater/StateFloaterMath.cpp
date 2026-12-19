@@ -105,6 +105,13 @@ float StateFloaterMath::edgeCost(StateFloater *source, StateFloater *dest, State
     return ai;
 }
 
+float StateFloaterMath::edgeCostLowerBound(StateFloater *source, StateFloater *dest) {
+    // Zero whenever the difference is not a finite number, which is always admissible and is what
+    // a plug-in without this hook effectively returned.
+    double change = dest->vy - source->vy;
+    return std::isfinite(change) ? (float)fabs(change) : 0.0f;
+}
+
 void StateFloaterMath::edgePath(StateFloater *source, StateFloater *dest, float t[], float p[], float a[], int pointCount) {
     Motion1DPositionVelocityAccelSingleTimed motion;
     configureMotionPlanner(&motion, source, dest);
