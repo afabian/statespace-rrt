@@ -30,6 +30,8 @@ const uint16_t RRTVIS_VERSION = 1;
 #define RRTVIS_TAG_NODES   "NODES   "
 #define RRTVIS_TAG_EDGEGEO "EDGEGEO "
 #define RRTVIS_TAG_PATH    "PATH    "
+// Axis-aligned obstacle boxes, for a state space whose map is geometry rather than an image.
+#define RRTVIS_TAG_BOXES   "BOXES   "
 
 // One per-node scalar beyond cost.  kind tells the viewer how to present the number and which
 // overlays make sense: an angle can be drawn as a heading tick, a speed can drive a colour ramp.
@@ -41,12 +43,14 @@ struct VisField {
 
 // id is always the node's own index, carried explicitly so a reader can verify the file rather
 // than trust it.  parent is an index, or -1 for the root and for anything left unattached.
-// x and y are plot coordinates, which are not always state x and y: floater plots time across.
+// x, y and z are plot coordinates, which are not always the state's own: floater plots time across.
+// z is zero for a two-dimensional run and the viewer's camera ignores it.
 struct VisNode {
     int32_t id = -1;
     int32_t parent = -1;
     float x = 0;
     float y = 0;
+    float z = 0;
     float cost = 0;
 };
 
@@ -76,6 +80,11 @@ public:
 
     std::vector<VisField> fields;
 
+    // Two or three, from the file's dimensions key.  It decides how many coordinates a node and an
+    // edge point carry on disk, which is why a two-dimensional file written before this existed
+    // still reads: the key is absent and two is the default.
+    int dimensions = 2;
+
     int map_width = 0;
     int map_height = 0;
     std::vector<uint8_t> map_rgba;      // map_width * map_height * 4, row 0 first
@@ -87,7 +96,12 @@ public:
     std::vector<float> node_fields;
 
     std::vector<VisEdge> edges;
-    std::vector<float> edge_points;     // interleaved x,y in plot coordinates
+    // Interleaved plot coordinates, two or three per point according to dimensions.
+    std::vector<float> edge_points;
+
+    // Axis-aligned obstacle boxes, six floats each: lower x,y,z then upper x,y,z.  Used instead of
+    // a map image by a state space whose obstacles are geometry.
+    std::vector<float> boxes;
 
     std::vector<int32_t> path;          // start to goal order
 
@@ -103,9 +117,10 @@ public:
     int fieldIndex(const std::string& name) const;
     const float* fieldsOf(int node_index) const;
 
-    // Plot-space bounding box over every node and edge point, falling back to the map extent when
-    // the graph is empty.
-    void plotBounds(float* x_min, float* y_min, float* x_max, float* y_max) const;
+    // Plot-space bounding box over every node, the map extent and any obstacle boxes.  Falls back
+    // to a unit cube when there is nothing to bound.
+    void plotBounds(float* x_min, float* y_min, float* z_min,
+                    float* x_max, float* y_max, float* z_max) const;
 
 };
 

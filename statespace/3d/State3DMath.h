@@ -3,6 +3,7 @@
 
 #include "State3D.h"
 #include "Map3D.h"
+#include <vector>
 
 class State3DMath {
 
@@ -17,6 +18,10 @@ public:
     // Forwarded to the map.  The engine needs the extent of the space to size its goal and
     // neighbourhood thresholds, and this is the only thing it still asks a plug-in about the map.
     void getBounds(State3D* minimums, State3D* maximums);
+    // The obstacles as axis-aligned boxes, six floats each: lower x,y,z then upper x,y,z.  Public
+    // because anything drawing a 3D run needs the scene as well as the tree, and reaching through
+    // to the map for it would make every such caller a friend of Map3D.
+    void getObstacleBoxes(std::vector<float>* out) const;
     void setCostScale(float _scale);
 
     bool edgeInObstacle(State3D* pointA, State3D* pointB);

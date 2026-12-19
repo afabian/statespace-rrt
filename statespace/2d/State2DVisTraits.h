@@ -17,12 +17,17 @@ struct VisTraits<State2D> {
         data.meta["axis_y_label"] = "y";
     }
 
-    static void plane(const State2D& state, float* x, float* y) {
+    static void plane(const State2D& state, float* x, float* y, float* z) {
         *x = (float)state.x;
         *y = (float)state.y;
+        *z = 0.0f;
     }
 
     static void values(const State2D&, float*) {}
+
+    // The map is an image, so there is no geometry to add.
+    template <class StateMath>
+    static void scene(StateMath*, VisData&) {}
 
     template <class StateMath>
     static void edgeGeometry(StateMath*, const State2D& parent, const State2D& child,

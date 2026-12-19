@@ -35,15 +35,19 @@ struct VisTraits<StateRacer> {
         data.fields.push_back(heading);
     }
 
-    static void plane(const StateRacer& state, float* x, float* y) {
+    static void plane(const StateRacer& state, float* x, float* y, float* z) {
         *x = (float)state.x;
         *y = (float)state.y;
+        *z = 0.0f;
     }
 
     static void values(const StateRacer& state, float* out) {
         out[0] = (float)state.v;
         out[1] = (float)state.h;
     }
+
+    template <class StateMath>
+    static void scene(StateMath*, VisData&) {}
 
     // edgePath integrates the stored controls forward and samples the result, so the last point is
     // where the car actually ends up.  That is deliberately not snapped to the child node: the two

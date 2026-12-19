@@ -19,6 +19,7 @@
 #include "statespace/3d/State3DMath.h"
 #include "statespace/3d/Map3D.h"
 #include "statespace/3d/Map3DRender.h"
+#include "statespace/3d/State3DVisTraits.h"
 
 #include "statespace/floater/StateFloater.h"
 #include "statespace/floater/StateFloaterMath.h"
@@ -175,6 +176,7 @@ void write_report(RRT<State, StateMath>* rrt, const Scenario& scenario, const Op
 template <class State, class StateMath>
 void finish_run(RRT<State, StateMath>* rrt, StateMath* state_math, const Scenario& scenario,
                 const Options& opt, const RunSettings& settings, double elapsed_s,
+                const std::string& map_png,
                 float origin_x, float origin_y, float step_x, float step_y, int edge_samples) {
     std::string directory = prepare_run_directory(scenario, opt, settings);
 
@@ -182,7 +184,7 @@ void finish_run(RRT<State, StateMath>* rrt, StateMath* state_math, const Scenari
     if (vis_path.empty() && opt.debugOutputOr(true)) {
         vis_path = directory + "/run.rrtvis";
     }
-    write_vis_file(rrt, state_math, opt, scenario.name.c_str(), scenario.map, vis_path,
+    write_vis_file(rrt, state_math, opt, scenario.name.c_str(), map_png, vis_path,
                    origin_x, origin_y, step_x, step_y, edge_samples);
 
     write_report(rrt, scenario, opt, settings, elapsed_s, directory);
@@ -204,7 +206,7 @@ void run_2d(const Scenario& scenario, const Options& opt) {
     rrt.run();
     double elapsed_s = duration_cast<milliseconds>(high_resolution_clock::now() - began).count() / 1000.0;
     report(scenario, rrt);
-    finish_run(&rrt, &state_math, scenario, opt, settings, elapsed_s, 0, 0, 1, 1, 2);
+    finish_run(&rrt, &state_math, scenario, opt, settings, elapsed_s, scenario.map, 0, 0, 1, 1, 2);
 }
 
 void run_3d(const Scenario& scenario, const Options& opt) {
@@ -241,7 +243,8 @@ void run_3d(const Scenario& scenario, const Options& opt) {
         map.renderFinalVis(output + "video");
     }
     report(scenario, rrt);
-    write_report(&rrt, scenario, opt, settings, elapsed_s, directory);
+    // No image to embed: a 3D map is geometry, and the trait hands the obstacle boxes over instead.
+    finish_run(&rrt, &state_math, scenario, opt, settings, elapsed_s, "", 0, 0, 1, 1, 2);
 }
 
 void run_floater(const Scenario& scenario, const Options& opt) {
@@ -261,7 +264,7 @@ void run_floater(const Scenario& scenario, const Options& opt) {
     rrt.run();
     double elapsed_s = duration_cast<milliseconds>(high_resolution_clock::now() - began).count() / 1000.0;
     report(scenario, rrt);
-    finish_run(&rrt, &state_math, scenario, opt, settings, elapsed_s, 0, 0, 1, 1, 12);
+    finish_run(&rrt, &state_math, scenario, opt, settings, elapsed_s, scenario.map, 0, 0, 1, 1, 12);
 }
 
 void run_racer(const Scenario& scenario, const Options& opt) {
@@ -310,8 +313,10 @@ void run_racer(const Scenario& scenario, const Options& opt) {
     map.getBounds(&map_min, &map_max);
     float bound_x = 0;
     float bound_y = 0;
-    VisTraits<StateRacer>::plane(map_max, &bound_x, &bound_y);
-    finish_run(&rrt, &state_math, scenario, opt, settings, elapsed_s, 0, bound_y, 1, -1, 12);
+    float bound_z = 0;
+    VisTraits<StateRacer>::plane(map_max, &bound_x, &bound_y, &bound_z);
+    finish_run(&rrt, &state_math, scenario, opt, settings, elapsed_s, scenario.map,
+               0, bound_y, 1, -1, 12);
 }
 
 // Which plug-in runs this scenario.  The set of state spaces is still fixed when the program is

@@ -127,6 +127,7 @@ bool VisData::save(const std::string& filename, std::string* error) const {
     uint32_t chunk_count = 4;                           // META, FIELDS, NODES, PATH
     if (map_width > 0 && map_height > 0) chunk_count++;
     if (!edges.empty()) chunk_count++;
+    if (!boxes.empty()) chunk_count++;
 
     uint16_t version = RRTVIS_VERSION;
     ok = ok && fwrite(RRTVIS_MAGIC, 1, sizeof(RRTVIS_MAGIC), fp) == sizeof(RRTVIS_MAGIC);
@@ -166,6 +167,9 @@ bool VisData::save(const std::string& filename, std::string* error) const {
             chunk.i32(nodes[i].parent);
             chunk.f32(nodes[i].x);
             chunk.f32(nodes[i].y);
+            if (dimensions >= 3) {
+                chunk.f32(nodes[i].z);
+            }
             chunk.f32(nodes[i].cost);
             const float* values = fieldsOf((int)i);
             for (uint32_t f = 0; f < field_stride; f++) {
@@ -181,8 +185,8 @@ bool VisData::save(const std::string& filename, std::string* error) const {
         for (size_t i = 0; i < edges.size(); i++) {
             chunk.i32(edges[i].node);
             chunk.u32(edges[i].point_count);
-            size_t first = (size_t)edges[i].first_point * 2;
-            size_t count = (size_t)edges[i].point_count * 2;
+            size_t first = (size_t)edges[i].first_point * (size_t)dimensions;
+            size_t count = (size_t)edges[i].point_count * (size_t)dimensions;
             if (first + count <= edge_points.size()) {
                 chunk.raw(&edge_points[first], count * sizeof(float));
             }
@@ -190,6 +194,13 @@ bool VisData::save(const std::string& filename, std::string* error) const {
                 for (size_t p = 0; p < count; p++) chunk.f32(0.0f);
             }
         }
+        ok = chunk.flush(fp);
+    }
+
+    if (ok && !boxes.empty()) {
+        ChunkWriter chunk(RRTVIS_TAG_BOXES);
+        chunk.u32((uint32_t)(boxes.size() / 6));
+        chunk.raw(boxes.data(), boxes.size() * sizeof(float));
         ok = chunk.flush(fp);
     }
 
@@ -222,8 +233,10 @@ bool VisData::load(const std::string& filename, std::string* error) {
     node_fields.clear();
     edges.clear();
     edge_points.clear();
+    boxes.clear();
     path.clear();
     edge_of_node.clear();
+    dimensions = 2;
 
     FILE* fp = fopen(filename.c_str(), "rb");
     if (fp == nullptr) {
@@ -291,6 +304,10 @@ bool VisData::load(const std::string& filename, std::string* error) {
                     meta[trim(lines[i].substr(0, split))] = trim(lines[i].substr(split + 1));
                 }
             }
+            // Needed before the node and edge chunks can be sized, and META is written first.
+            dimensions = (int)metaNumber("dimensions", 2);
+            if (dimensions < 2) dimensions = 2;
+            if (dimensions > 3) dimensions = 3;
         }
 
         else if (memcmp(tag, RRTVIS_TAG_FIELDS, 8) == 0) {
@@ -330,7 +347,8 @@ bool VisData::load(const std::string& filename, std::string* error) {
             // A node record is two int32s, three floats and one float per field.  Refusing a count
             // the payload cannot hold stops a damaged header from asking for an allocation sized
             // by a number nothing has corroborated.
-            uint64_t record_bytes = 5 * sizeof(uint32_t) + (uint64_t)field_stride * sizeof(float);
+            uint64_t record_bytes = (uint64_t)(3 + dimensions) * sizeof(uint32_t)
+                                  + (uint64_t)field_stride * sizeof(float);
             if (ok && (uint64_t)count * record_bytes > reader.remaining()) {
                 if (error != nullptr) *error = "node chunk declares more nodes than it holds";
                 ok = false;
@@ -343,8 +361,11 @@ bool VisData::load(const std::string& filename, std::string* error) {
                 ok = reader.i32(&nodes[i].id)
                   && reader.i32(&nodes[i].parent)
                   && reader.f32(&nodes[i].x)
-                  && reader.f32(&nodes[i].y)
-                  && reader.f32(&nodes[i].cost);
+                  && reader.f32(&nodes[i].y);
+                if (ok && dimensions >= 3) {
+                    ok = reader.f32(&nodes[i].z);
+                }
+                ok = ok && reader.f32(&nodes[i].cost);
                 for (uint32_t f = 0; ok && f < field_stride; f++) {
                     ok = reader.f32(&node_fields[(size_t)i * field_stride + f]);
                 }
@@ -365,18 +386,33 @@ bool VisData::load(const std::string& filename, std::string* error) {
             for (uint32_t i = 0; ok && i < count; i++) {
                 uint32_t points = 0;
                 ok = reader.i32(&edges[i].node) && reader.u32(&points);
-                if (ok && (uint64_t)points * 2 * sizeof(float) > reader.remaining()) {
+                if (ok && (uint64_t)points * dimensions * sizeof(float) > reader.remaining()) {
                     ok = false;
                 }
                 if (ok) {
-                    edges[i].first_point = (uint32_t)(edge_points.size() / 2);
+                    edges[i].first_point = (uint32_t)(edge_points.size() / (size_t)dimensions);
                     edges[i].point_count = points;
                     size_t first = edge_points.size();
-                    edge_points.resize(first + (size_t)points * 2);
-                    ok = points == 0 || reader.raw(&edge_points[first], (size_t)points * 2 * sizeof(float));
+                    edge_points.resize(first + (size_t)points * (size_t)dimensions);
+                    ok = points == 0 || reader.raw(&edge_points[first],
+                                                   (size_t)points * dimensions * sizeof(float));
                 }
             }
             if (!ok && error != nullptr) *error = "edge geometry chunk is short";
+        }
+
+        else if (memcmp(tag, RRTVIS_TAG_BOXES, 8) == 0) {
+            ChunkReader reader(payload.data(), payload.size());
+            uint32_t count = 0;
+            ok = reader.u32(&count);
+            if (ok && (uint64_t)count * 6 * sizeof(float) > reader.remaining()) {
+                if (error != nullptr) *error = "box chunk declares more boxes than it holds";
+                ok = false;
+            }
+            if (ok) {
+                boxes.resize((size_t)count * 6);
+                ok = boxes.empty() || reader.raw(boxes.data(), boxes.size() * sizeof(float));
+            }
         }
 
         else if (memcmp(tag, RRTVIS_TAG_PATH, 8) == 0) {
@@ -471,17 +507,25 @@ const float* VisData::fieldsOf(int node_index) const {
     return values;
 }
 
-void VisData::plotBounds(float* x_min, float* y_min, float* x_max, float* y_max) const {
-    float lo_x = INFINITY;
-    float lo_y = INFINITY;
-    float hi_x = -INFINITY;
-    float hi_y = -INFINITY;
+void VisData::plotBounds(float* x_min, float* y_min, float* z_min,
+                         float* x_max, float* y_max, float* z_max) const {
+    float lo[3] = { INFINITY, INFINITY, INFINITY };
+    float hi[3] = { -INFINITY, -INFINITY, -INFINITY };
 
     for (size_t i = 0; i < nodes.size(); i++) {
-        if (nodes[i].x < lo_x) lo_x = nodes[i].x;
-        if (nodes[i].y < lo_y) lo_y = nodes[i].y;
-        if (nodes[i].x > hi_x) hi_x = nodes[i].x;
-        if (nodes[i].y > hi_y) hi_y = nodes[i].y;
+        float at[3] = { nodes[i].x, nodes[i].y, nodes[i].z };
+        for (int axis = 0; axis < 3; axis++) {
+            if (at[axis] < lo[axis]) lo[axis] = at[axis];
+            if (at[axis] > hi[axis]) hi[axis] = at[axis];
+        }
+    }
+
+    // Obstacle boxes are part of the scene whether or not a node reaches them.
+    for (size_t i = 0; i + 5 < boxes.size(); i += 6) {
+        for (int axis = 0; axis < 3; axis++) {
+            if (boxes[i + axis] < lo[axis]) lo[axis] = boxes[i + axis];
+            if (boxes[i + 3 + axis] > hi[axis]) hi[axis] = boxes[i + 3 + axis];
+        }
     }
 
     if (map_width > 0 && map_height > 0) {
@@ -489,27 +533,35 @@ void VisData::plotBounds(float* x_min, float* y_min, float* x_max, float* y_max)
         float origin_y = (float)metaNumber("map_origin_y", 0);
         float step_x = (float)metaNumber("map_step_x", 1);
         float step_y = (float)metaNumber("map_step_y", 1);
-        float far_x = origin_x + step_x * map_width;
-        float far_y = origin_y + step_y * map_height;
-        if (origin_x < lo_x) lo_x = origin_x;
-        if (far_x < lo_x) lo_x = far_x;
-        if (origin_y < lo_y) lo_y = origin_y;
-        if (far_y < lo_y) lo_y = far_y;
-        if (origin_x > hi_x) hi_x = origin_x;
-        if (far_x > hi_x) hi_x = far_x;
-        if (origin_y > hi_y) hi_y = origin_y;
-        if (far_y > hi_y) hi_y = far_y;
+        float corners_x[2] = { origin_x, origin_x + step_x * map_width };
+        float corners_y[2] = { origin_y, origin_y + step_y * map_height };
+        for (int i = 0; i < 2; i++) {
+            if (corners_x[i] < lo[0]) lo[0] = corners_x[i];
+            if (corners_x[i] > hi[0]) hi[0] = corners_x[i];
+            if (corners_y[i] < lo[1]) lo[1] = corners_y[i];
+            if (corners_y[i] > hi[1]) hi[1] = corners_y[i];
+        }
+        if (lo[2] > 0) lo[2] = 0;
+        if (hi[2] < 0) hi[2] = 0;
     }
 
-    if (!(lo_x < hi_x) || !(lo_y < hi_y)) {
-        lo_x = 0;
-        lo_y = 0;
-        hi_x = 1;
-        hi_y = 1;
+    // Nothing to bound, or a degenerate axis: a unit extent keeps the camera's arithmetic finite.
+    for (int axis = 0; axis < 3; axis++) {
+        if (!(lo[axis] < hi[axis])) {
+            if (!std::isfinite(lo[axis]) || !std::isfinite(hi[axis])) {
+                lo[axis] = 0;
+                hi[axis] = 1;
+            }
+            else {
+                hi[axis] = lo[axis] + 1;
+            }
+        }
     }
 
-    *x_min = lo_x;
-    *y_min = lo_y;
-    *x_max = hi_x;
-    *y_max = hi_y;
+    *x_min = lo[0];
+    *y_min = lo[1];
+    *z_min = lo[2];
+    *x_max = hi[0];
+    *y_max = hi[1];
+    *z_max = hi[2];
 }

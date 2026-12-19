@@ -27,14 +27,18 @@ struct VisTraits<StateFloater> {
         data.fields.push_back(velocity);
     }
 
-    static void plane(const StateFloater& state, float* x, float* y) {
+    static void plane(const StateFloater& state, float* x, float* y, float* z) {
         *x = (float)state.t;
         *y = (float)state.y;
+        *z = 0.0f;
     }
 
     static void values(const StateFloater& state, float* out) {
         out[0] = (float)state.vy;
     }
+
+    template <class StateMath>
+    static void scene(StateMath*, VisData&) {}
 
     template <class StateMath>
     static void edgeGeometry(StateMath* math, const StateFloater& parent, const StateFloater& child,

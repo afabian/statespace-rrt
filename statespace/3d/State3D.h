@@ -3,9 +3,14 @@
 
 #include <string>
 
+// Declared rather than included: the exporter's trait reads this state's fields, and granting it
+// that access here is narrower than making the fields public.
+template <class State> struct VisTraits;
+
 class State3D {
   
 friend class State3DMath;
+    friend struct VisTraits<State3D>;
 friend class Map3D;
 
 public:

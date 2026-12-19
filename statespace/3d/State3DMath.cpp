@@ -12,6 +12,19 @@ State3DMath::State3DMath(float scale) {
     cost_scale = scale;
 }
 
+void State3DMath::getObstacleBoxes(std::vector<float>* out) const {
+    out->clear();
+    out->reserve((size_t)map->object_count * 6);
+    for (int i = 0; i < map->object_count; i++) {
+        out->push_back((float)map->objects[i].bound_lower.x);
+        out->push_back((float)map->objects[i].bound_lower.y);
+        out->push_back((float)map->objects[i].bound_lower.z);
+        out->push_back((float)map->objects[i].bound_upper.x);
+        out->push_back((float)map->objects[i].bound_upper.y);
+        out->push_back((float)map->objects[i].bound_upper.z);
+    }
+}
+
 void State3DMath::getBounds(State3D* minimums, State3D* maximums) {
     map->getBounds(minimums, maximums);
 }

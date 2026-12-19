@@ -16,6 +16,7 @@ bool visExport(RRT<State, StateMath>* rrt, StateMath* state_math,
 
     VisData data;
     Traits::describe(data);
+    Traits::scene(state_math, data);
     data.field_stride = (uint32_t)data.fields.size();
     data.meta["statespace"] = Traits::name();
     data.meta["scenario"] = options.scenario;
@@ -60,7 +61,7 @@ bool visExport(RRT<State, StateMath>* rrt, StateMath* state_math,
         VisNode& out = data.nodes[i];
         out.id = (int32_t)i;
         out.cost = node->cost;
-        Traits::plane(node->state, &out.x, &out.y);
+        Traits::plane(node->state, &out.x, &out.y, &out.z);
         if (data.field_stride > 0) {
             Traits::values(node->state, &data.node_fields[i * data.field_stride]);
         }
@@ -79,19 +80,20 @@ bool visExport(RRT<State, StateMath>* rrt, StateMath* state_math,
         if (data.nodes[i].parent >= 0) {
             VisEdge edge;
             edge.node = (int32_t)i;
-            edge.first_point = (uint32_t)(data.edge_points.size() / 2);
+            edge.first_point = (uint32_t)(data.edge_points.size() / (size_t)data.dimensions);
             Traits::edgeGeometry(state_math,
                                  ordered[(size_t)data.nodes[i].parent]->state,
                                  ordered[i]->state,
                                  samples, data.edge_points);
-            edge.point_count = (uint32_t)(data.edge_points.size() / 2) - edge.first_point;
+            edge.point_count =
+                (uint32_t)(data.edge_points.size() / (size_t)data.dimensions) - edge.first_point;
             if (edge.point_count >= 2) {
                 data.edges.push_back(edge);
             }
             else {
                 // A trait that produced nothing usable would otherwise leave a stub in the buffer
                 // that no edge refers to.
-                data.edge_points.resize((size_t)edge.first_point * 2);
+                data.edge_points.resize((size_t)edge.first_point * (size_t)data.dimensions);
             }
         }
     }
